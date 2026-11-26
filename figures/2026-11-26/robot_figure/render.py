@@ -8,7 +8,7 @@ import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, FancyArrowPatch, Arc, Polygon
 OUT = os.path.dirname(os.path.abspath(__file__))
 ap = argparse.ArgumentParser(); ap.add_argument("--photo"); args = ap.parse_args()
-plt.rcParams.update({"font.size": 8, "mathtext.fontset": "cm"})
+plt.rcParams.update({"font.size": 10, "mathtext.fontset": "cm"})
 
 panels = (["photo"] if args.photo else []) + ["render", "schema"]
 widths = {"photo": 1.0, "render": 1.0, "schema": 1.25}
@@ -44,24 +44,25 @@ for i, (p, ax) in enumerate(zip(panels, axs)):
     O = np.array([-0.75, -0.55])
     arrow(O, O + [0.25, 0]); arrow(O, O + [0, 0.25])
     ax.text(*(O + [0.27, -0.02]), "$x$"); ax.text(*(O + [-0.03, 0.27]), "$y$")
-    ax.plot(*P0, "ko", ms=2.5); ax.text(*(P0 + [-0.20, 0.05]), "$(p_x,p_y)$")
+    ax.plot(*P0, "ko", ms=2.5)
+    ax.annotate("$(p_x,p_y)$", P0, xytext=(-0.80, 0.42), arrowprops=dict(arrowstyle="-", lw=0.5, color="0.3"))
     # heading and body velocities
     arrow(P0, w((0.55, 0)), col="tab:blue", lw=1.3); ax.text(*w((0.58, 0.02)), "$v$", color="tab:blue")
     ax.plot([0, 0.45], [0, 0], "k:", lw=0.6)
     ax.add_patch(Arc(P0, 0.5, 0.5, theta1=0, theta2=np.degrees(th), lw=0.6)); ax.text(0.27, 0.05, r"$\theta$")
-    arrow(P0, w((0, -0.30)), col="tab:red", lw=1.3); ax.text(*w((0.03, -0.36)), r"$v_\perp=k\,v\,\omega$", color="tab:red")
+    arrow(P0, w((0, -0.30)), col="tab:red", lw=1.3); ax.text(*(w((0, -0.30)) + [0.03, -0.10]), r"$v_\perp=k\,v\,\omega$", color="tab:red")
     ax.add_patch(Arc(P0, 0.24, 0.24, theta1=185, theta2=290, lw=0.9, color="tab:green"))
     arrow(0.12 * np.array([np.cos(np.radians(290)), np.sin(np.radians(290))]),
           0.12 * np.array([np.cos(np.radians(300)), np.sin(np.radians(300))]), col="tab:green", lw=0.9)
     ax.text(-0.19, -0.15, r"$\omega$", color="tab:green")
     # wheel labels
-    ax.text(*w((-0.05, b / 2 + 0.12)), r"$w_l,\ a_l$", ha="center")
-    ax.text(*w((-0.05, -b / 2 - 0.16)), r"$w_r,\ a_r$", ha="center")
+    ax.text(*w((-0.10, b / 2 + 0.15)), r"$w_l,\ a_l$", ha="center")
+    ax.text(*w((-0.30, -b / 2 - 0.20)), r"$w_r,\ a_r$", ha="center")
     # track width and wheelbase dimension lines
     xa = -wb / 2 - 0.16
     ax.annotate("", w((xa, b / 2)), w((xa, -b / 2)), arrowprops=dict(arrowstyle="<->", lw=0.6))
     ax.text(*w((xa - 0.07, 0.0)), "$b$", ha="center", va="center")
-    ax.set_xlim(-0.85, 0.85); ax.set_ylim(-0.62, 0.72)
+    ax.set_xlim(-0.95, 0.85); ax.set_ylim(-0.70, 0.72)
 fig.tight_layout()
 for ext in ("pdf", "png"):
     fig.savefig(os.path.join(OUT, f"robot_model.{ext}"), dpi=250, bbox_inches="tight")
