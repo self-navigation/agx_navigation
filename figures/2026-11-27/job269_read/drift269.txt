@@ -1,0 +1,6 @@
+QR ->TQ     plans 40 268 median -0.0397 269 median -0.0382 diff median +0.0057 p 0.115
+FQ ->F100Q  plans 40 268 median -0.0125 269 median +0.0070 diff median +0.0136 p 0.00637
+RR ->TR     plans 40 268 median -0.0389 269 median -0.0453 diff median +0.0065 p 0.013
+FR ->F100R  plans 40 268 median -0.0162 269 median -0.0168 diff median +0.0033 p 0.17
+TR ->TT     plans 40 268 median -0.0444 269 median -0.0440 diff median +0.0016 p 0.012
+FT ->F100T  plans 40 268 median -0.0191 269 median -0.0199 diff median -0.0014 p 0.216

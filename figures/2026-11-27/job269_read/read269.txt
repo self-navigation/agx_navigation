@@ -1,0 +1,152 @@
+====================================================================================================
+PART B: calibrated tyre, v_max 0.9, k_true (nominal-speed calibration) -0.10, 63 plans x seeds 3-5
+
+PRIMARY: F<m> minus T, per-plan mean door deviation (m, + = inward), Wilcoxon over plans, Holm over 18 (m != 1)
+  amcl:
+    m 0.50 (k -0.050): plans 40 | T median -0.0382 | F median -0.0200 | shift median +0.0124 mean +0.0061 | inward 29/40 | p 0.0178  Holm p 0.0357
+    m 0.75 (k -0.075): plans 40 | T median -0.0382 | F median -0.0041 | shift median +0.0242 mean +0.0189 | inward 32/40 | p 0.00015  Holm p 0.00197
+    m 0.90 (k -0.090): plans 40 | T median -0.0382 | F median +0.0063 | shift median +0.0278 mean +0.0277 | inward 30/40 | p 7.2e-05  Holm p 0.00122
+    m 1.00 (k -0.100): plans 40 | T median -0.0382 | F median +0.0070 | shift median +0.0343 mean +0.0259 | inward 31/40 | p 0.000603  (job 268 replication, own test)
+    m 1.10 (k -0.110): plans 40 | T median -0.0382 | F median +0.0123 | shift median +0.0303 mean +0.0310 | inward 30/40 | p 0.000336  Holm p 0.00303
+    m 1.25 (k -0.125): plans 40 | T median -0.0382 | F median +0.0167 | shift median +0.0409 mean +0.0367 | inward 31/40 | p 0.000206  Holm p 0.00247
+    m 1.50 (k -0.150): plans 40 | T median -0.0382 | F median +0.0141 | shift median +0.0454 mean +0.0385 | inward 30/40 | p 0.000219  Holm p 0.00247
+  rtab:
+    m 0.50 (k -0.050): plans 40 | T median -0.0453 | F median -0.0268 | shift median +0.0099 mean +0.0126 | inward 27/40 | p 0.00533  Holm p 0.016
+    m 0.75 (k -0.075): plans 40 | T median -0.0453 | F median -0.0164 | shift median +0.0180 mean +0.0193 | inward 28/40 | p 0.00305  Holm p 0.0122
+    m 0.90 (k -0.090): plans 40 | T median -0.0453 | F median -0.0126 | shift median +0.0263 mean +0.1751 | inward 29/40 | p 0.00014  Holm p 0.00197
+    m 1.00 (k -0.100): plans 40 | T median -0.0453 | F median -0.0168 | shift median +0.0256 mean +0.0261 | inward 28/40 | p 0.000248  (job 268 replication, own test)
+    m 1.10 (k -0.110): plans 40 | T median -0.0453 | F median -0.0127 | shift median +0.0344 mean +0.0391 | inward 31/40 | p 1.43e-05  Holm p 0.000257
+    m 1.25 (k -0.125): plans 40 | T median -0.0453 | F median -0.0158 | shift median +0.0285 mean +0.0197 | inward 23/40 | p 0.031  Holm p 0.0357
+    m 1.50 (k -0.150): plans 40 | T median -0.0453 | F median -0.0024 | shift median +0.0383 mean +0.0369 | inward 27/40 | p 0.000891  Holm p 0.00446
+  truth:
+    m 0.50 (k -0.050): plans 40 | T median -0.0440 | F median -0.0310 | shift median +0.0110 mean +0.0104 | inward 29/40 | p 0.000357  Holm p 0.00303
+    m 0.75 (k -0.075): plans 40 | T median -0.0440 | F median -0.0297 | shift median +0.0206 mean +0.0127 | inward 30/40 | p 0.000479  Holm p 0.00336
+    m 0.90 (k -0.090): plans 40 | T median -0.0440 | F median -0.0274 | shift median +0.0192 mean +0.0148 | inward 28/40 | p 0.000675  Holm p 0.00405
+    m 1.00 (k -0.100): plans 40 | T median -0.0440 | F median -0.0199 | shift median +0.0267 mean +0.0216 | inward 30/40 | p 0.00015  (job 268 replication, own test)
+    m 1.10 (k -0.110): plans 40 | T median -0.0440 | F median -0.0184 | shift median +0.0301 mean +0.0236 | inward 29/40 | p 0.000264  Holm p 0.00264
+    m 1.25 (k -0.125): plans 40 | T median -0.0440 | F median -0.0161 | shift median +0.0297 mean +0.0267 | inward 29/40 | p 0.000132  Holm p 0.00197
+    m 1.50 (k -0.150): plans 40 | T median -0.0440 | F median -0.0127 | shift median +0.0358 mean +0.0331 | inward 30/40 | p 0.000108  Holm p 0.00173
+  tolerated error, smaller |k| (m < 1): multipliers surviving Holm with an inward shift under all 3 localizers: [0.9, 0.75, 0.5] -> largest |m-1| = 0.5
+  tolerated error, larger |k| (m > 1): multipliers surviving Holm with an inward shift under all 3 localizers: [1.1, 1.25, 1.5] -> largest |m-1| = 0.5
+
+Median per-plan door deviation against m (m, + = inward); T = TVLQR k 0
+                T     0.50     0.75     0.90     1.00     1.10     1.25     1.50    P1.00
+  amcl    -0.0382  -0.0200  -0.0041  +0.0063  +0.0070  +0.0123  +0.0167  +0.0141  -0.0027
+  rtab    -0.0453  -0.0268  -0.0164  -0.0126  -0.0168  -0.0127  -0.0158  -0.0024  -0.0173
+  truth   -0.0440  -0.0310  -0.0297  -0.0274  -0.0199  -0.0184  -0.0161  -0.0127  -0.0160
+
+SECONDARY: P100 vs F100 door deviation (P minus F), Wilcoxon over plans
+  amcl : plans 40 | median diff -0.0057 | p 0.0288
+  rtab : plans 40 | median diff -0.0003 | p 0.816
+  truth: plans 40 | median diff +0.0011 | p 0.493
+
+SECONDARY (descriptive): runs per cell (189 = 63 plans x 3 seeds)
+  TQ    : n 189 contact  13 arrived 188 miss>0.5  1 median final_err 0.064 median travel 18.4 s
+  F050Q : n 189 contact  12 arrived 187 miss>0.5  0 median final_err 0.063 median travel 18.4 s
+  F075Q : n 189 contact  23 arrived 189 miss>0.5  0 median final_err 0.067 median travel 18.4 s
+  F090Q : n 189 contact  18 arrived 186 miss>0.5  1 median final_err 0.064 median travel 18.4 s
+  F100Q : n 189 contact  23 arrived 188 miss>0.5  1 median final_err 0.064 median travel 18.4 s
+  F110Q : n 189 contact  20 arrived 188 miss>0.5  0 median final_err 0.063 median travel 18.4 s
+  F125Q : n 189 contact  27 arrived 186 miss>0.5  1 median final_err 0.064 median travel 18.4 s
+  F150Q : n 189 contact  33 arrived 187 miss>0.5  1 median final_err 0.068 median travel 18.4 s
+  P100Q : n 189 contact  28 arrived 189 miss>0.5  0 median final_err 0.064 median travel 18.4 s
+  TR    : n 189 contact  23 arrived 181 miss>0.5  8 median final_err 0.056 median travel 18.4 s
+  F050R : n 189 contact  10 arrived 186 miss>0.5  3 median final_err 0.061 median travel 18.4 s
+  F075R : n 189 contact  15 arrived 184 miss>0.5  5 median final_err 0.057 median travel 18.4 s
+  F090R : n 189 contact  14 arrived 186 miss>0.5  3 median final_err 0.058 median travel 18.4 s
+  F100R : n 189 contact  13 arrived 184 miss>0.5  4 median final_err 0.056 median travel 18.4 s
+  F110R : n 189 contact  15 arrived 186 miss>0.5  3 median final_err 0.059 median travel 18.4 s
+  F125R : n 189 contact  19 arrived 185 miss>0.5  3 median final_err 0.056 median travel 18.4 s
+  F150R : n 189 contact  17 arrived 188 miss>0.5  0 median final_err 0.059 median travel 18.4 s
+  P100R : n 189 contact  13 arrived 184 miss>0.5  5 median final_err 0.055 median travel 18.4 s
+  TT    : n 189 contact  16 arrived 189 miss>0.5  0 median final_err 0.051 median travel 18.4 s
+  F050T : n 189 contact  14 arrived 189 miss>0.5  0 median final_err 0.050 median travel 18.4 s
+  F075T : n 189 contact  13 arrived 188 miss>0.5  0 median final_err 0.050 median travel 18.4 s
+  F090T : n 189 contact  14 arrived 188 miss>0.5  0 median final_err 0.048 median travel 18.4 s
+  F100T : n 189 contact  14 arrived 189 miss>0.5  0 median final_err 0.049 median travel 18.4 s
+  F110T : n 189 contact  10 arrived 189 miss>0.5  0 median final_err 0.049 median travel 18.4 s
+  F125T : n 189 contact  13 arrived 188 miss>0.5  1 median final_err 0.050 median travel 18.4 s
+  F150T : n 189 contact  14 arrived 189 miss>0.5  0 median final_err 0.051 median travel 18.4 s
+  P100T : n 189 contact  16 arrived 189 miss>0.5  0 median final_err 0.049 median travel 18.4 s
+
+====================================================================================================
+PART A: original tyre, mu 0.5, k_true -0.33, 42 test plans x seeds 0-2
+
+PRIMARY: P<m> vs F<m>, contact runs per plan (0-3), Wilcoxon over plans (P minus F), Holm over 12
+  amcl  m 0.50 (k -0.165): plans 42 | contacts fixed  10 adaptive   9 | adaptive fewer on 4, more on 3 | p 0.705 Holm 1
+  amcl  m 0.75 (k -0.247): plans 42 | contacts fixed   9 adaptive  16 | adaptive fewer on 4, more on 8 | p 0.154 Holm 1
+  amcl  m 1.25 (k -0.412): plans 42 | contacts fixed  12 adaptive  16 | adaptive fewer on 3, more on 6 | p 0.509 Holm 1
+  amcl  m 1.50 (k -0.495): plans 42 | contacts fixed  17 adaptive  13 | adaptive fewer on 9, more on 5 | p 0.47 Holm 1
+  rtab  m 0.50 (k -0.165): plans 42 | contacts fixed  28 adaptive  29 | adaptive fewer on 2, more on 3 | p 0.655 Holm 1
+  rtab  m 0.75 (k -0.247): plans 42 | contacts fixed  17 adaptive  20 | adaptive fewer on 3, more on 6 | p 0.317 Holm 1
+  rtab  m 1.25 (k -0.412): plans 42 | contacts fixed  15 adaptive  29 | adaptive fewer on 2, more on 10 | p 0.0126 Holm 0.138
+  rtab  m 1.50 (k -0.495): plans 42 | contacts fixed  14 adaptive  30 | adaptive fewer on 4, more on 14 | p 0.00871 Holm 0.105
+  truth m 0.50 (k -0.165): plans 42 | contacts fixed  12 adaptive   8 | adaptive fewer on 4, more on 2 | p 0.317 Holm 1
+  truth m 0.75 (k -0.247): plans 42 | contacts fixed  10 adaptive   3 | adaptive fewer on 6, more on 0 | p 0.0196 Holm 0.196
+  truth m 1.25 (k -0.412): plans 42 | contacts fixed  13 adaptive  10 | adaptive fewer on 4, more on 1 | p 0.18 Holm 1
+  truth m 1.50 (k -0.495): plans 42 | contacts fixed   9 adaptive   9 | adaptive fewer on 2, more on 2 | p 1 Holm 1
+
+SECONDARY: contact runs per cell (of 126); F<m> vs T and P<m> vs T Wilcoxon over plans (cell minus T)
+               T   F0.50   F0.75   F0.90   F1.00   F1.10   F1.25   F1.50
+  amcl        44      10       9       6       7       7      12      17
+  rtab        57      28      17      12      10      14      15      14
+  truth       48      12      10       8       9       8      13       9
+                   P0.50   P0.75           P1.00           P1.25   P1.50
+  amcl                 9      16              13              16      13
+  rtab                29      20              21              29      30
+  truth                8       3               7              10       9
+  amcl  vs T: F050 0.00012 | F075 0.0002 | F090 0.00011 | F100 0.00011 | F110 0.00024 | F125 0.00053 | F150 0.0015 | P050 0.00017 | P075 0.00066 | P100 0.00047 | P125 0.001 | P150 0.0024
+  rtab  vs T: F050 0.00052 | F075 0.0001 | F090 8.7e-05 | F100 4.6e-05 | F110 0.0001 | F125 0.00012 | F150 0.0002 | P050 0.00083 | P075 9.1e-05 | P100 0.00029 | P125 0.00076 | P150 0.0009
+  truth vs T: F050 0.00035 | F075 0.00015 | F090 0.00016 | F100 0.0003 | F110 0.00035 | F125 0.00035 | F150 0.0004 | P050 0.00022 | P075 8.9e-05 | P100 0.00026 | P125 0.00027 | P150 0.00039
+
+SECONDARY: door-line deviation per m, part A (median per-plan mean, m, + = inward)
+                T     0.50     0.75     0.90     1.00     1.10     1.25     1.50
+  amcl    -0.1076  -0.0793  -0.0462  -0.0352  -0.0260  -0.0168  +0.0040  +0.0077
+  rtab    -0.1414  -0.0753  -0.0438  -0.0674  -0.0559  -0.0523  -0.0327  -0.0229
+  truth   -0.1214  -0.0681  -0.0569  -0.0493  -0.0439  -0.0326  -0.0256  -0.0061
+
+SECONDARY: plant-drift check vs the same layouts (contacts of 126): job 255 TVLQR QR/RR(256)/TR, job 257 F*/P*
+  T    : then amcl/rtab/truth (50, 57, 52) | now (44, 57, 48)
+  F100 : then amcl/rtab/truth (9, 14, 8) | now (7, 10, 9)
+  P100 : then amcl/rtab/truth (10, 20, 9) | now (13, 21, 7)
+
+SECONDARY (descriptive): runs per cell, part A
+  TQ    : n 126 contact  44 arrived 126 miss>0.5  0 median final_err 0.082 median travel 31.6 s
+  F050Q : n 126 contact  10 arrived 125 miss>0.5  0 median final_err 0.075 median travel 30.9 s
+  F075Q : n 126 contact   9 arrived 124 miss>0.5  2 median final_err 0.073 median travel 32.4 s
+  F090Q : n 126 contact   6 arrived 125 miss>0.5  1 median final_err 0.075 median travel 31.6 s
+  F100Q : n 126 contact   7 arrived 123 miss>0.5  3 median final_err 0.073 median travel 31.6 s
+  F110Q : n 126 contact   7 arrived 124 miss>0.5  1 median final_err 0.078 median travel 30.9 s
+  F125Q : n 126 contact  12 arrived 126 miss>0.5  0 median final_err 0.080 median travel 31.6 s
+  F150Q : n 126 contact  17 arrived 124 miss>0.5  2 median final_err 0.077 median travel 31.6 s
+  P050Q : n 126 contact   9 arrived 123 miss>0.5  3 median final_err 0.084 median travel 31.6 s
+  P075Q : n 126 contact  16 arrived 126 miss>0.5  0 median final_err 0.076 median travel 31.6 s
+  P100Q : n 126 contact  13 arrived 125 miss>0.5  1 median final_err 0.082 median travel 31.6 s
+  P125Q : n 126 contact  16 arrived 122 miss>0.5  3 median final_err 0.078 median travel 32.4 s
+  P150Q : n 126 contact  13 arrived 124 miss>0.5  1 median final_err 0.082 median travel 32.4 s
+  TR    : n 126 contact  57 arrived 124 miss>0.5  2 median final_err 0.092 median travel 32.4 s
+  F050R : n 126 contact  28 arrived 125 miss>0.5  1 median final_err 0.081 median travel 31.6 s
+  F075R : n 126 contact  17 arrived 118 miss>0.5  8 median final_err 0.091 median travel 32.4 s
+  F090R : n 126 contact  12 arrived 125 miss>0.5  0 median final_err 0.083 median travel 30.9 s
+  F100R : n 126 contact  10 arrived 123 miss>0.5  2 median final_err 0.074 median travel 32.4 s
+  F110R : n 126 contact  14 arrived 123 miss>0.5  3 median final_err 0.085 median travel 31.6 s
+  F125R : n 126 contact  15 arrived 123 miss>0.5  2 median final_err 0.082 median travel 32.4 s
+  F150R : n 126 contact  14 arrived 125 miss>0.5  1 median final_err 0.084 median travel 31.6 s
+  P050R : n 126 contact  29 arrived 125 miss>0.5  1 median final_err 0.093 median travel 31.6 s
+  P075R : n 126 contact  20 arrived 125 miss>0.5  1 median final_err 0.088 median travel 31.6 s
+  P100R : n 126 contact  21 arrived 123 miss>0.5  3 median final_err 0.078 median travel 31.6 s
+  P125R : n 126 contact  29 arrived 121 miss>0.5  5 median final_err 0.079 median travel 32.4 s
+  P150R : n 126 contact  30 arrived 123 miss>0.5  3 median final_err 0.086 median travel 31.6 s
+  TT    : n 126 contact  48 arrived 126 miss>0.5  0 median final_err 0.066 median travel 31.6 s
+  F050T : n 126 contact  12 arrived 125 miss>0.5  1 median final_err 0.064 median travel 32.4 s
+  F075T : n 126 contact  10 arrived 126 miss>0.5  0 median final_err 0.066 median travel 31.5 s
+  F090T : n 126 contact   8 arrived 126 miss>0.5  0 median final_err 0.066 median travel 31.6 s
+  F100T : n 126 contact   9 arrived 126 miss>0.5  0 median final_err 0.061 median travel 31.6 s
+  F110T : n 126 contact   8 arrived 124 miss>0.5  1 median final_err 0.060 median travel 32.4 s
+  F125T : n 126 contact  13 arrived 126 miss>0.5  0 median final_err 0.067 median travel 31.6 s
+  F150T : n 126 contact   9 arrived 125 miss>0.5  1 median final_err 0.068 median travel 31.6 s
+  P050T : n 126 contact   8 arrived 125 miss>0.5  1 median final_err 0.066 median travel 31.6 s
+  P075T : n 126 contact   3 arrived 125 miss>0.5  1 median final_err 0.061 median travel 31.6 s
+  P100T : n 126 contact   7 arrived 125 miss>0.5  1 median final_err 0.064 median travel 31.6 s
+  P125T : n 126 contact  10 arrived 125 miss>0.5  1 median final_err 0.065 median travel 31.6 s
+  P150T : n 126 contact   9 arrived 126 miss>0.5  0 median final_err 0.066 median travel 31.6 s

@@ -1,0 +1,13 @@
+B TQ door contacts 11 outward(dev<0) 8 inward 3
+B F100Q door contacts 19 outward(dev<0) 5 inward 14
+B F125Q door contacts 22 outward(dev<0) 6 inward 16
+B F150Q door contacts 28 outward(dev<0) 9 inward 19
+B TT door contacts 16 outward(dev<0) 13 inward 3
+B F150T door contacts 14 outward(dev<0) 6 inward 8
+B TR door contacts 21 outward(dev<0) 17 inward 4
+B F150R door contacts 17 outward(dev<0) 6 inward 11
+A TQ door contacts 41 outward(dev<0) 37 inward 4
+A F100Q door contacts 5 outward(dev<0) 5 inward 0
+A F150Q door contacts 14 outward(dev<0) 9 inward 5
+A TT door contacts 48 outward(dev<0) 46 inward 2
+A F150T door contacts 9 outward(dev<0) 5 inward 4
