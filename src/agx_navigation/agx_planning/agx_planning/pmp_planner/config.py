@@ -185,6 +185,10 @@ class PlannerConfig:
     w_omega_run: float = 0.1
     w_v_barrier: float = 50.0
     w_omega_barrier: float = 50.0
+    # costate_mode: "gated" (stack): frozen field + alignment gate on the
+    #    position-costate pull in H_v; "frozen": no gate; "exact": no gate and
+    #    the full -dL/dp (field Jacobian, v_ref gradient). Review comparison only.
+    costate_mode: str = "gated"
 
     # --- Field smoothing ---
     # field_eps: soft re-normalisation denominator for F_unit:

@@ -269,6 +269,33 @@ class PMPShootingSolver:
             dlx = dlx - cfg.w_xt * r_xt * n_perp[:, 0]
             dly = dly - cfg.w_xt * r_xt * n_perp[:, 1]
 
+        # costate_mode "exact": the remaining -dL/dp terms that the frozen-field
+        # approximation drops (field Jacobian by central differences of the
+        # bilinear field, and the v_ref distance gradient).
+        if cfg.costate_mode == "exact":
+            h = 0.5 * getattr(self.field, "_res", 0.05)
+            _, _, _, fxp, fyp = self.field.query_vec(px + h, py)
+            _, _, _, fxm, fym = self.field.query_vec(px - h, py)
+            _, _, _, fxq, fyq = self.field.query_vec(px, py + h)
+            _, _, _, fxn, fyn = self.field.query_vec(px, py - h)
+            # (J_F^T h)_i = sum_j dF_j/dp_i h_j
+            jth_x = ((fxp - fxm) * cos_t + (fyp - fym) * sin_t) / (2.0 * h)
+            jth_y = ((fxq - fxn) * cos_t + (fyq - fyn) * sin_t) / (2.0 * h)
+            coef = (-cfg.w_h * self._align_fade
+                    - cfg.w_brake * (1.0 - F_dot_h) * v * v)
+            if cfg.w_v > 0.0:
+                coef = coef - cfg.w_v * (v - v_ref_eff) * v_ref * gate_prime
+                d_safe = np.maximum(d_to_goal, 1e-6)
+                sech2 = 1.0 / np.cosh(d_to_goal / cfg.L_brake) ** 2
+                dvr = cfg.v_max * sech2 / cfg.L_brake * pos_gate / d_safe
+                gvx = dvr * (px - self._goal[0])
+                gvy = dvr * (py - self._goal[1])
+                dlx = dlx + cfg.w_v * (v - v_ref_eff) * gvx
+                dly = dly + cfg.w_v * (v - v_ref_eff) * gvy
+            # coef * J_F^T h is part of dL/dp; the costate takes minus it.
+            dlx = dlx - coef * jth_x
+            dly = dly - coef * jth_y
+
         # Footprint barrier (opt-in): -dL_fp/d(x, y, theta).
         if cfg.w_fp > 0.0 and self.field.has_wall_dist:
             _, gpx, gpy, gth = footprint_cost(self.field, px, py, th, cfg)
@@ -305,7 +332,7 @@ class PMPShootingSolver:
         H_v = (
             cfg.w_v * (v - v_ref_eff)
             + cfg.w_brake * one_minus_dot * one_minus_dot * v
-            + (lx * cos_t + ly * sin_t) * pos_gate
+            + (lx * cos_t + ly * sin_t) * (pos_gate if cfg.costate_mode == "gated" else 1.0)
             + cfg.w_v_barrier * np.sign(v) * np.maximum(0.0, np.abs(v) - cfg.v_max)
         )
         H_om = (
