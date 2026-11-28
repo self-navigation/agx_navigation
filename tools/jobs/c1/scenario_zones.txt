@@ -1,0 +1,10 @@
+# Review item 5: slide zones (tyre compliance 0.02, k -0.344) at each plan's |v omega| peaks on a 1.0 floor (k -0.105).
+# T plain TVLQR; Fo/Fi fixed k of the floor/zone; S<tau> corrector told the zones, switch delayed tau s; A adaptive.
+T   --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones
+Fo  --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_k=-0.105,sideslip_v_gate=0.3
+Fi  --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_k=-0.344,sideslip_v_gate=0.3
+S0  --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_v_gate=0.3 --scenario-delay 0
+S1  --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_v_gate=0.3 --scenario-delay 1
+S2  --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_v_gate=0.3 --scenario-delay 2
+S4  --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_v_gate=0.3 --scenario-delay 4
+A   --arm ours-lib --localization truth --phantom-walls --no-terrain --wheel-slip-lat 1.0 --slide-zones --tvlqr-params sideslip_v_gate=0.3,tvlqg.enabled=true

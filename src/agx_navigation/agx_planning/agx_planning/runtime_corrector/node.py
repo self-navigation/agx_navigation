@@ -292,6 +292,19 @@ class WheelCorrectorNode(Node):
                 % (self._tvlqg_cfg.k_plan, self._tvlqg_cfg.switch_sigma,
                    self._tvlqg_cfg.control_on_estimate))
 
+        # Scenario selection by map zone with delay (tvlqg.ScenarioConfig,
+        # review item 5): sets the TVLQR slide k from the zone the pose is in.
+        self._scen_cfg = declare_and_load_dataclass(
+            self, tvlqg_mod.ScenarioConfig(), prefix="scenario.")
+        self._scen = None
+        if self._tvlqr_cfg.enabled and self._scen_cfg.enabled and not self._tvlqg_on:
+            self._scen = tvlqg_mod.ZoneSelector(self._scen_cfg)
+            self._set_surface_level(self._scen.k)
+            self.get_logger().info(
+                "Scenario zones ACTIVE: %d zones, k %.3g inside / %.3g outside, delay %.3g s"
+                % (len(self._scen.zones), self._scen_cfg.k_inside,
+                   self._scen_cfg.k_outside, self._scen_cfg.delay_s))
+
         # Per-trajectory obs state: previous tracking error (for error rates) and
         # previous action (smoothness feature). Reset on each new traj.
         self._prev_err = None
@@ -466,6 +479,11 @@ class WheelCorrectorNode(Node):
             v_ref, omega_ref = tvlqr_mod.wheels_to_twist(left, right, kin)
             if self._tvlqg_on:
                 actual_pose = self._tvlqg_step(actual_pose)
+            elif self._scen is not None and self._scen.update(
+                    self._now_s(), actual_pose[0], actual_pose[1]):
+                self._set_surface_level(self._scen.k)
+                self.get_logger().info("Scenario switch: k = %.3f at t = %.2f s"
+                                       % (self._scen.k, self._now_s()))
             err = tvlqr_mod.slip_error(tvlqr_mod.tracking_error(planned_pose, actual_pose),
                                        v_ref, omega_ref, self._tvlqr_cfg)
             K = self._tvlqr_gains.get(v_ref, omega_ref)
@@ -490,6 +508,8 @@ class WheelCorrectorNode(Node):
                 diag.k_bar = self._tvlqg_switch.k_bar
                 diag.nis_pose = self._tvlqg_nis
                 diag.gated = float(self._tvlqg_gated)
+            elif self._scen is not None:
+                diag.k_bar = self._scen.k
 
             self._accumulate_tvlqr(diag)
             if self._tvlqr_diag_pub is not None:

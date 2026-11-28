@@ -66,7 +66,7 @@ def tvlqr_overrides(context) -> dict:
     """``tvlqr_params:="k=v,k=v"``: ``TVLQRConfig`` fields on runtime_corrector
     (e.g. ``sideslip_k=-0.33``, track D 2026-10-08); ``tvlqg.``-prefixed keys
     are ``TVLQGConfig`` fields (``tvlqg.enabled=true``, 2026-10-09)."""
-    from agx_planning.runtime_corrector.tvlqg import TVLQGConfig
+    from agx_planning.runtime_corrector.tvlqg import ScenarioConfig, TVLQGConfig
     from agx_planning.runtime_corrector.tvlqr import TVLQRConfig
     return config_overrides(context, "tvlqr_params", TVLQRConfig(), "tvlqr.",
-                            sub={"tvlqg.": TVLQGConfig()})
+                            sub={"tvlqg.": TVLQGConfig(), "scenario.": ScenarioConfig()})

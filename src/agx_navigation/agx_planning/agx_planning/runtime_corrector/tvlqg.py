@@ -306,6 +306,48 @@ class SurfaceFilter:
         return abs(k - k_surface) / s if s > 0 else float("inf")
 
 
+@dataclass
+class ScenarioConfig:
+    """Scenario selection by map zone with a recognition delay (review item 5).
+    Inside a zone the gains use k_inside, outside k_outside; a change of zone
+    takes effect delay_s after the pose enters/leaves it. Excludes tvlqg."""
+    enabled: bool = False
+    zones: str = ""             # "x@y@r/x@y@r" discs in the map frame [m]
+    k_inside: float = -0.344    # [s] job 263: compliance 0.02
+    k_outside: float = -0.105   # [s] compliance 1.0
+    delay_s: float = 0.0        # [s] tau
+
+
+def parse_zones(spec: str):
+    return [tuple(float(v) for v in z.split("@")) for z in spec.split("/") if z.strip()]
+
+
+class ZoneSelector:
+    """k for the current pose, switched delay_s after the zone changes. A zone
+    change that reverts before its delay expires is cancelled."""
+
+    def __init__(self, cfg: "ScenarioConfig") -> None:
+        self.cfg = cfg
+        self.zones = parse_zones(cfg.zones)
+        self.k = float(cfg.k_outside)
+        self._pending = None            # (k, t_apply)
+
+    def inside(self, x: float, y: float) -> bool:
+        return any((x - zx) ** 2 + (y - zy) ** 2 <= r * r for zx, zy, r in self.zones)
+
+    def update(self, t: float, x: float, y: float) -> bool:
+        """True on the tick k changes."""
+        target = float(self.cfg.k_inside if self.inside(x, y) else self.cfg.k_outside)
+        if self._pending is not None and self._pending[0] != target:
+            self._pending = None
+        if target != self.k and self._pending is None:
+            self._pending = (target, t + self.cfg.delay_s)
+        if self._pending is not None and t >= self._pending[1]:
+            self.k, self._pending = self._pending[0], None
+            return True
+        return False
+
+
 class SurfaceSwitch:
     """Scenario (a), two levels (module docstring, CONTROL): k_bar = k_plan
     until the filter rejects it at n_sigma, then k_bar = k_hat for good.

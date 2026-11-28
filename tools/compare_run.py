@@ -32,6 +32,7 @@ With --plans FILE the plans run in sequence and rows already in --skip-from
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import os
@@ -1122,6 +1123,27 @@ def load_plan(path: str) -> dict:
             "leaves": leaves, "map_yaml": map_yaml}
 
 
+def slide_zones_for_plan(plan: dict, thr: float, radius: float) -> list:
+    """Review item 5: discs of `radius` at the peaks of |v omega| > thr along the
+    plan (where side slip v_lat = k v omega acts), merged when closer than radius."""
+    p, th, dt = plan["poses"][:, :2], np.unwrap(plan["poses"][:, 2]), plan["dt"]
+    a = np.abs(np.r_[np.linalg.norm(np.diff(p, axis=0), axis=1) / dt, 0.0]
+               * np.r_[np.diff(th) / dt, 0.0])
+    out, i = [], 0
+    while i < len(a):
+        if a[i] <= thr:
+            i += 1
+            continue
+        j = i
+        while j < len(a) and a[j] > thr:
+            j += 1
+        c = p[i + int(np.argmax(a[i:j]))]
+        if not any(np.hypot(c[0] - x, c[1] - y) < radius for x, y, _ in out):
+            out.append((round(float(c[0]), 3), round(float(c[1]), 3), radius))
+        i = j
+    return out
+
+
 def run_one(args, plan_path: str) -> dict:
     """One cell, end to end. Always returns a row (never raises)."""
     name = os.path.basename(plan_path)
@@ -1164,6 +1186,21 @@ def run_one(args, plan_path: str) -> dict:
         "sim_timeout_s": round(3.0 * plan["duration"] + 60.0, 1),
     }
 
+    # Slide zones (review item 5): the plant switches tyre compliance inside
+    # them; with --scenario-delay the corrector is told the zones too.
+    zones, zspec = [], ""
+    if args.slide_zones:
+        zones = slide_zones_for_plan(plan, args.zone_thr, args.zone_radius)
+        zspec = "/".join(f"{x}@{y}@{r}" for x, y, r in zones)
+        row.update(slide_zones=zones, zone_inside=args.zone_inside,
+                   scenario_delay=args.scenario_delay)
+        if args.scenario_delay is not None:
+            args = copy.copy(args)
+            extra = (f"scenario.enabled=true,scenario.delay_s={args.scenario_delay}"
+                     + (f",scenario.zones={zspec}" if zspec else ""))
+            args.tvlqr_params = ",".join(filter(None, [args.tvlqr_params, extra]))
+            row["tvlqr_params"] = args.tvlqr_params
+
     # 1. fresh stack --------------------------------------------------------
     # Spawn yaw: the plan's own start heading, poses[0,2] (the npz start_xy key
     # carries no heading). --spawn-yaw-zero pins 0.0 for a flat-ground debug.
@@ -1200,6 +1237,15 @@ def run_one(args, plan_path: str) -> dict:
         return row
 
     # 3. drive + score --------------------------------------------------------
+    zone_emu = None
+    if zspec:
+        zone_log = os.path.join(args.log_dir, f"zones_{tag}.csv")
+        row["zone_log"] = zone_log
+        zone_emu = subprocess.Popen(
+            [sys.executable, os.path.join(HERE, "slide_zones.py"), f"--zones={zspec}",
+             "--inside", str(args.zone_inside), "--outside", str(args.wheel_slip_lat),
+             "--world", args.world, "--model", args.model, "--log", zone_log],
+            stdout=subprocess.DEVNULL, stderr=open(zone_log + ".err", "w"))
     lib_srv = None
     if args.arm == "ours-lib":
         lib_status = os.path.join(args.log_dir, f"libsrv_{tag}.json")
@@ -1440,6 +1486,18 @@ def run_one(args, plan_path: str) -> dict:
     finally:
         if drv is not None:
             drv.close()
+        if zone_emu is not None:
+            zone_emu.terminate()
+            try:
+                zone_emu.wait(10)
+            except subprocess.TimeoutExpired:
+                zone_emu.kill()
+            try:
+                zl = np.genfromtxt(row["zone_log"], delimiter=",", names=True, ndmin=1)
+                row["zone_switches"] = int(zl.size)
+                row["zone_switch_fail"] = int((zl["ok"] == 0).sum()) if zl.size else 0
+            except Exception:  # noqa: BLE001
+                row["zone_switches"] = None
         if lib_srv is not None:
             lib_srv.terminate()
             try:
@@ -1597,6 +1655,15 @@ def main() -> int:
                          "Unset/0 = plugin off, pure Coulomb lateral friction: the plant of every run before "
                          "job 263, where one axle sticks and the body slides by half the wheelbase x omega. "
                          "(The URDF slip2 never reached Gazebo; job 262.)")
+    ap.add_argument("--slide-zones", action="store_true",
+                    help="review item 5: tyre compliance --zone-inside in discs at the plan's "
+                         "|v omega| peaks (needs --wheel-slip-lat > 0, the compliance outside)")
+    ap.add_argument("--zone-thr", type=float, default=0.3, help="|v omega| threshold [m/s^2]")
+    ap.add_argument("--zone-radius", type=float, default=1.5, help="[m]")
+    ap.add_argument("--zone-inside", type=float, default=0.02, help="compliance in a zone")
+    ap.add_argument("--scenario-delay", type=float, default=None,
+                    help="tell the corrector the zones; k switches this many s after a zone "
+                         "change (tvlqg.ScenarioConfig). Unset: the corrector is not told")
     ap.add_argument("--goal-tries", type=int, default=3,
                     help="republish attempts if the goal is never taken "
                          "(only while nothing has reacted -- see "
@@ -1612,6 +1679,10 @@ def main() -> int:
                          "(flat-ground debugging only -- measured runs must "
                          "spawn as the plan assumed)")
     args = ap.parse_args()
+    if args.slide_zones and not args.wheel_slip_lat:
+        ap.error("--slide-zones needs --wheel-slip-lat > 0 (the WheelSlip plugin)")
+    if args.scenario_delay is not None and not args.slide_zones:
+        ap.error("--scenario-delay needs --slide-zones")
 
     os.makedirs(args.log_dir, exist_ok=True)
     plans = resolve_plans(args)
