@@ -16,7 +16,6 @@ fig, axs = plt.subplots(1, len(panels), figsize=(7.0 if args.photo else 5.6, 2.9
                         gridspec_kw={"width_ratios": [widths[p] for p in panels]})
 letters = "abc"
 for i, (p, ax) in enumerate(zip(panels, axs)):
-    ax.set_title(f"({letters[i]})", loc="left", fontweight="bold")
     if p in ("photo", "render"):
         img = plt.imread(args.photo if p == "photo" else os.path.join(OUT, "scout_render.png"))
         if p == "render" and img.shape[-1] == 4:  # crop the transparent margin
@@ -64,5 +63,9 @@ for i, (p, ax) in enumerate(zip(panels, axs)):
     ax.text(*w((xa - 0.07, 0.0)), "$b$", ha="center", va="center")
     ax.set_xlim(-0.95, 0.85); ax.set_ylim(-0.70, 0.72)
 fig.tight_layout()
+fig.canvas.draw()  # one baseline for the panel letters, whatever each panel's aspect
+top = max(ax.get_position().y1 for ax in axs)
+for i, ax in enumerate(axs):
+    fig.text(ax.get_position().x0, top + 0.01, f"({letters[i]})", fontweight="bold", fontsize=12)
 for ext in ("pdf", "png"):
     fig.savefig(os.path.join(OUT, f"robot_model.{ext}"), dpi=250, bbox_inches="tight")
