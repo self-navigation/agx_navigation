@@ -10,12 +10,17 @@ same plan served over PlanToGoal by tools/library_plan_server.py), waits for a
 terminal event or a sim-time deadline of 3x plan duration + 60 s, and writes
 one JSONL row to --out. For ours the deadline starts at the first wheel
 command; planning is capped by --plan-wall-cap and the whole cell by
---cell-wall-cap, both in wall time. Scoring uses ground-truth pose from
+--cell-wall-cap, both in wall time. On top of those --wall-cap bounds one
+plan's whole cell (default max(--cell-wall-cap, 6 x plan duration), outcome wall-cap):
+every drive-phase wait checks it and the bring-up/terrain subprocesses are
+killed at it, so a hung unit writes its row instead of holding a shared-queue
+worker (#55); the stack itself is still killed by the caller as before.
+Scoring uses ground-truth pose from
 /world/<w>/pose/info, never /odom or map->base_link; the map frame is the
 Gazebo world frame.
 
 Row fields: final_err, outcome (arrived within --tolerance, failed, timeout,
-planner-timeout, planner-failed, stack-failed), stack_terminal, path_length,
+planner-timeout, planner-failed, stack-failed, wall-cap), stack_terminal, path_length,
 travel_time, max_curvature (Menger, on a 0.1 m resampled track), control_energy
 (sum of squared per-wheel accelerations of the published commands,
 zero-order-hold resampled to ctrl_grid_dt) and max_cross_track to the plan
@@ -231,6 +236,12 @@ class CompareDriver:
         self.plan_wall_cap = float(plan_wall_cap)
         # Idle early stop (sim s; 0 = off), set by run_one from --idle-stop.
         self.idle_s = 0.0
+        # The run's wall cap (#55): absolute time.monotonic() deadline for THIS
+        # run's waits, set by run_one from --wall-cap. None = off. Every
+        # drive-phase wait checks it, because the per-wait wall bounds compose:
+        # 3 goal retries x backstop + the planning cap + the drive backstop is
+        # over an hour of legal waiting, far past any cap worth enforcing.
+        self.run_deadline = None
         # Supervisory layer on a nav2/gmpc stack (#42/#43): publish the
         # FollowPath plan on /supervisor/plan and take the run's outcome from
         # the supervisor's own last goal once it has re-planned.
@@ -487,6 +498,18 @@ class CompareDriver:
         while time.monotonic() < end:
             self._rclpy.spin_once(self.node, timeout_sec=0.02)
 
+    def _wall_capped(self, out: dict) -> bool:
+        """The run's wall cap (--wall-cap, ``self.run_deadline``) has expired.
+
+        Stamps ``out["wall_capped"]`` (scored as outcome wall-cap) and reports
+        it. Checked by every wall-bounded wait: the per-wait backstops reset
+        and compose, so only an absolute deadline bounds the run (#55).
+        """
+        if self.run_deadline is None or time.monotonic() <= self.run_deadline:
+            return False
+        out["wall_capped"] = True
+        return True
+
     def spin_until(self, pred, wall_timeout: float) -> bool:
         end = time.monotonic() + wall_timeout
         while time.monotonic() < end:
@@ -660,8 +683,8 @@ class CompareDriver:
                 kind="supervisor",
                 extra_pred=lambda: (st.get("nsup_term") or {}).get("goal_status") != "active")
             for k in ("terminal", "terminal_kind", "travel_time", "timed_out",
-                      "wall_backstop", "idle_stop", "idle_at", "clock_stall",
-                      "clock_stall_at"):
+                      "wall_backstop", "wall_capped", "idle_stop", "idle_at",
+                      "clock_stall", "clock_stall_at"):
                 if k in o2:
                     out[k] = o2[k]
             out["drive_wall"] = out.get("drive_wall", 0.0) + o2.get("drive_wall", 0.0)
@@ -685,6 +708,11 @@ class CompareDriver:
         ``timed_out`` (scored like a timeout, so summaries need no change)
         plus ``idle_stop`` and ``idle_at`` (sim s after ``goal_t``), which go
         into the row so truncated runs can be studied as a group.
+
+        RUN WALL CAP (``self.run_deadline``, #55): when the run's absolute
+        wall deadline passes, the wait ends with ``wall_capped`` (outcome
+        wall-cap). Checked after the backstop and before the clock stall so
+        whichever bound is due first is the one recorded.
         """
         st = self.state
         wall0 = time.monotonic()
@@ -715,6 +743,8 @@ class CompareDriver:
                 break
             if time.monotonic() - wall0 > backstop_s:
                 out["wall_backstop"] = True
+                break
+            if self._wall_capped(out):
                 break
             if sim_t != last_sim:
                 last_sim, last_sim_wall = sim_t, time.monotonic()
@@ -821,8 +851,9 @@ class CompareDriver:
             # anchored-at-goal_t window exits instantly, turning tries 2..N
             # into immediate republishes.
             ack_t = self.state["sim_t"]
-            self._wait_terminal(ack_t, self.goal_ack_wait, backstop_s,
-                                kind="sentinel", extra_pred=taken_now, idle=False)
+            ack = self._wait_terminal(ack_t, self.goal_ack_wait, backstop_s,
+                                      kind="sentinel", extra_pred=taken_now,
+                                      idle=False)
             # Re-check taken DIRECTLY instead of trusting the wait's exit
             # reason: the ack window can also end on its own sim-time deadline
             # (timed_out=True) a step before the solve completes and motion
@@ -831,6 +862,15 @@ class CompareDriver:
             if taken_now():
                 taken = True
                 break
+            if ack.get("wall_capped"):
+                # The run's wall cap expired inside the ack window (#55):
+                # stop retrying -- each retry would only consume more of a
+                # budget that is already gone.
+                return {"terminal": False, "goal_taken": False,
+                        "wall_capped": True,
+                        "error": f"wall cap during goal-ack retry {tries}",
+                        "stack_terminal": "none", "nav2_error_code": None,
+                        "goal_publish_tries": tries}
             # Genuinely not taken inside the ack window: republish. The real
             # deadline has not started -- the world kept running, nothing was
             # consumed.
@@ -846,8 +886,9 @@ class CompareDriver:
         st = self.state
         wall0 = time.monotonic()
         plan_cap = min(self.plan_wall_cap, backstop_s)
+        plan_capped: dict = {}
         while not st["wheel"] and not st["sentinel"]:
-            if time.monotonic() - wall0 > plan_cap:
+            if time.monotonic() - wall0 > plan_cap or self._wall_capped(plan_capped):
                 break
             self._rclpy.spin_once(self.node, timeout_sec=0.1)
         plan_wall = time.monotonic() - wall0
@@ -855,6 +896,7 @@ class CompareDriver:
             out = {"terminal": bool(st["sentinel"]),
                    "terminal_kind": "sentinel" if st["sentinel"] else None,
                    "planner_timeout": not st["sentinel"],
+                   "wall_capped": bool(plan_capped.get("wall_capped")),
                    "stack_terminal": "none", "nav2_error_code": None,
                    "travel_time": ((st["sim_t"] - goal_t)
                                    if st["sim_t"] is not None else None),
@@ -949,8 +991,9 @@ def gmpc_on_nav2(args) -> bool:
     return bool(args.supervisor or getattr(args, "gmpc_nav2", False))
 
 
-def bring_up_stack(args, arm: str, spawn, log_path: str, map_yaml: str = ""):
-    """Fresh stack via fixture_up.sh. Returns (ok, attempts, detail)."""
+def bring_up_stack(args, arm: str, spawn, log_path: str, map_yaml: str = "",
+                   wall_left: float | None = None):
+    """Fresh stack via fixture_up.sh. Returns (ok, attempts, detail, capped)."""
     nav_mode = ARM_TO_NAV_MODE.get(arm, "nav2")
     cmd = [
         "bash", os.path.join(HERE, "fixture_up.sh"),
@@ -990,14 +1033,27 @@ def bring_up_stack(args, arm: str, spawn, log_path: str, map_yaml: str = ""):
         "--tries", str(args.tries),
         "--timeout", str(args.stack_timeout),
     ]
+    # fixture_up.sh bounds itself per attempt (--tries/--timeout) but had no
+    # total bound; a hung bring-up blocked the worker forever (#55). The
+    # timeout kills only the script, not its stack children -- they stay in
+    # the worker's scope for the caller's kill_stack sweep, as on every
+    # other failure path.
+    up_cap = None if wall_left is None else max(1.0, wall_left)
+    up_capped = False
     with open(log_path, "w") as fh:
-        rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT, cwd=WORKSPACE)
+        try:
+            rc = subprocess.call(cmd, stdout=fh, stderr=subprocess.STDOUT,
+                                 cwd=WORKSPACE, timeout=up_cap)
+        except subprocess.TimeoutExpired:
+            rc, up_capped = -1, True
     text = open(log_path).read() if os.path.exists(log_path) else ""
+    if up_capped:
+        text += f"\n[compare-run] fixture_up.sh killed at its wall budget ({up_cap:.0f} s)"
     # Only the real attempt banners (column 0); the "last 20 lines" echo of
     # the fixture log re-prints earlier banners indented.
     attempts = len(re.findall(r"^\[fixture-up\] attempt ", text, flags=re.M))
     ok = rc == 0 and "READY on attempt" in text
-    return ok, attempts, text
+    return ok, attempts, text, up_capped
 
 
 def _scope_cgroup_dir(worker) -> str | None:
@@ -1085,7 +1141,8 @@ def cgroup_fields(a: dict | None, b: dict | None) -> dict:
     }
 
 
-def spawn_patches(args, plan_path: str, patches: bool = True):
+def spawn_patches(args, plan_path: str, patches: bool = True,
+                  wall_left: float | None = None):
     """tools/spawn_patches.py (slip patches + the plan's door leaves, if any), in the
     worker's partition. Returns its JSON."""
     cmd = [os.path.join(HERE, "with-worker"), str(args.worker or ""), "python3",
@@ -1095,7 +1152,16 @@ def spawn_patches(args, plan_path: str, patches: bool = True):
            *([] if patches else ["--no-patches"]),
            *(["--patch-mu", str(args.patch_mu)] if args.patch_mu is not None else []),
            *(["--patch-mu2", str(args.patch_mu2)] if args.patch_mu2 is not None else [])]
-    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=WORKSPACE)
+    # The subprocess call had no timeout at all: a gz service call that never
+    # answered blocked the run for good (#55). The caller's kill_stack sweep
+    # reaps what the timeout leaves behind, as on every other failure path.
+    terr_cap = None if wall_left is None else max(1.0, wall_left)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, cwd=WORKSPACE,
+                              timeout=terr_cap)
+    except subprocess.TimeoutExpired:
+        return {"ok": False,
+                "error": f"spawn_patches exceeded its wall budget ({terr_cap:.0f} s)"}
     for line in reversed((proc.stdout or "").strip().splitlines()):
         line = line.strip()
         if line.startswith("{"):
@@ -1144,6 +1210,14 @@ def slide_zones_for_plan(plan: dict, thr: float, radius: float) -> list:
     return out
 
 
+def wall_cap_for(args_cap, plan_duration: float, cell_cap: float = 1500.0) -> float | None:
+    """The run's wall cap in s (#55): the --wall-cap value, or its default
+    max(--cell-wall-cap, 6 x plan duration) when unset; 0 = off (the --idle-stop convention)."""
+    if args_cap is None:
+        return max(cell_cap, 6.0 * plan_duration)
+    return args_cap or None
+
+
 def run_one(args, plan_path: str) -> dict:
     """One cell, end to end. Always returns a row (never raises)."""
     name = os.path.basename(plan_path)
@@ -1152,6 +1226,12 @@ def run_one(args, plan_path: str) -> dict:
     up_log = os.path.join(args.log_dir, f"up_{tag}.log")
     t_start = time.monotonic()
     plan = load_plan(plan_path)
+    # The run's wall cap (#55): an absolute deadline every wait below checks,
+    # because the per-wait bounds reset (3 goal retries x backstop ...) and
+    # the bring-up/terrain subprocess calls had none. One hung unit must not
+    # hold a shared-queue worker past it (job 266: 4.4 h, no row written).
+    wall_cap = wall_cap_for(args.wall_cap, plan["duration"], args.cell_wall_cap)
+    wall_deadline = None if wall_cap is None else t_start + wall_cap
 
     row = {
         "plan": plan_name,
@@ -1184,6 +1264,7 @@ def run_one(args, plan_path: str) -> dict:
         "goal_yaw": plan["goal_yaw"],
         "plan_duration_s": round(plan["duration"], 2),
         "sim_timeout_s": round(3.0 * plan["duration"] + 60.0, 1),
+        "wall_cap_s": None if wall_cap is None else round(wall_cap, 1),
     }
 
     # Slide zones (review item 5): the plant switches tyre compliance inside
@@ -1206,7 +1287,9 @@ def run_one(args, plan_path: str) -> dict:
     # carries no heading). --spawn-yaw-zero pins 0.0 for a flat-ground debug.
     spawn_yaw = 0.0 if args.spawn_yaw_zero else float(plan["poses"][0, 2])
     spawn = (float(plan["start"][0]), float(plan["start"][1]), spawn_yaw)
-    up_ok, attempts, up_text = bring_up_stack(args, args.arm, spawn, up_log, plan["map_yaml"])
+    wall_left = None if wall_deadline is None else wall_deadline - time.monotonic()
+    up_ok, attempts, up_text, up_capped = bring_up_stack(
+        args, args.arm, spawn, up_log, plan["map_yaml"], wall_left=wall_left)
     row["n_leaves"] = len(plan["leaves"])
     row["map_yaml"] = plan["map_yaml"] or None
     row["stack_up_attempts"] = attempts
@@ -1216,7 +1299,9 @@ def run_one(args, plan_path: str) -> dict:
     row["stack_up_s"] = round(time.monotonic() - t_start, 1)
     if not up_ok:
         row.update(outcome="stack-failed", stack_up_ok=False,
-                   error=f"fixture_up failed after {attempts} attempts (log {up_log})",
+                   error=(f"fixture_up exceeded its wall budget (log {up_log})"
+                          if up_capped else
+                          f"fixture_up failed after {attempts} attempts (log {up_log})"),
                    wall_time=round(time.monotonic() - t_start, 1))
         return row
     # Per-stack cgroup counters (#28): snapshot now, diff at the end of run_one.
@@ -1226,7 +1311,9 @@ def run_one(args, plan_path: str) -> dict:
 
     # 2. terrain ------------------------------------------------------------
     t_terr = time.monotonic()
-    terr = (spawn_patches(args, plan_path, patches=not args.no_terrain)
+    wall_left = None if wall_deadline is None else wall_deadline - time.monotonic()
+    terr = (spawn_patches(args, plan_path, patches=not args.no_terrain,
+                          wall_left=wall_left)
             if not args.no_terrain or plan["leaves"] else {"ok": True, "patches": []})
     row["patches"] = terr.get("patches", [])
     row["terrain_s"] = round(time.monotonic() - t_terr, 1)
@@ -1280,6 +1367,7 @@ def run_one(args, plan_path: str) -> dict:
                                            else "follow_path"))
         drv.idle_s = args.idle_stop
         drv.worker = args.worker
+        drv.run_deadline = wall_deadline
         if not drv.spin_until(lambda: drv.state["pose"] is not None, 30.0):
             row.update(outcome="stack-failed", stack_up_ok=True,
                        error=f"no ground-truth pose on {drv.topic_pose}",
@@ -1427,6 +1515,11 @@ def run_one(args, plan_path: str) -> dict:
             outcome = "stack-failed"
         elif final_err is not None and final_err <= args.tolerance:
             outcome = "arrived"
+        elif res.get("wall_capped"):
+            # The run's wall cap (#55), the same teardown path as a timeout:
+            # the wait ended, the row is scored from what was recorded, and
+            # the stack itself is still the caller's to kill.
+            outcome = "wall-cap"
         elif res.get("planner_timeout"):
             outcome = "planner-timeout"
         elif res.get("timed_out") or res.get("wall_backstop"):
@@ -1591,6 +1684,14 @@ def main() -> int:
     ap.add_argument("--cell-wall-cap", type=float, default=1500.0,
                     help="wall-clock cap on a whole cell (bring-up + terrain "
                          "+ planning + driving) [s]")
+    ap.add_argument("--wall-cap", type=float, default=None,
+                    help="hard wall-clock cap on one plan's whole cell (#55): "
+                         "every drive-phase wait ends at it with outcome "
+                         "wall-cap and the bring-up/terrain subprocesses are "
+                         "killed at it, so one hung unit writes its row "
+                         "instead of holding a shared-queue worker. Default: "
+                         "max(--cell-wall-cap, 6 x plan duration); 0 = off. The stack "
+                         "itself is still killed by the caller")
     ap.add_argument("--ctrl-grid-dt", type=float, default=0.1)
     ap.add_argument("--corrector", default="tvlqr", help="vec-pmp arm's corrector")
     ap.add_argument("--wheel-bias", default="",
