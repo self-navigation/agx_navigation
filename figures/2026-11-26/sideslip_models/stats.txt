@@ -1,10 +1,10 @@
-== fit: calibrated, nominal (job 264 L100): 41 tracks, 19390 samples, patch samples 2729
-  M1: k -0.1054 [-0.1095, -0.1016], c0 +0.0002 [-0.0002, +0.0005]
-      in-sample RMSE 0.0064 m/s, MAE 0.0028, R2 0.861, n 19390
-  M2: k_floor -0.1116 [-0.1158, -0.1072], k_patch -0.0700 [-0.0750, -0.0628], c0 +0.0002 [-0.0002, +0.0005]
-      in-sample RMSE 0.0066 m/s, MAE 0.0029, R2 0.875, n 15842
-  M3: k0 -0.0133 [-0.0366, +0.0217], k1 -0.0799 [-0.1147, -0.0535], k2 -0.0569 [-0.0834, -0.0329], c0 +0.0000 [-0.0001, +0.0002]
-      in-sample RMSE 0.0054 m/s, MAE 0.0017, R2 0.902, n 19390
+== fit: calibrated, nominal (job 265 TR): 207 tracks, 98427 samples, patch samples 15598
+  M1: k -0.1139 [-0.1177, -0.1101], c0 +0.0001 [-0.0002, +0.0003]
+      in-sample RMSE 0.0102 m/s, MAE 0.0040, R2 0.735, n 98427
+  M2: k_floor -0.1151 [-0.1179, -0.1118], k_patch -0.1126 [-0.1328, -0.0914], c0 +0.0001 [-0.0002, +0.0003]
+      in-sample RMSE 0.0085 m/s, MAE 0.0035, R2 0.818, n 78127
+  M3: k0 -0.0410 [-0.0688, -0.0096], k1 -0.0429 [-0.0865, -0.0019], k2 -0.0582 [-0.0676, -0.0492], c0 +0.0001 [-0.0001, +0.0003]
+      in-sample RMSE 0.0097 m/s, MAE 0.0032, R2 0.762, n 98427
 
 == hold-out: calibrated, v_max 0.9 (job 268 TR): 189 tracks, 50510 samples, patch samples 11710
   M1: k -0.1373 [-0.1411, -0.1340], c0 -0.0010 [-0.0019, -0.0001]
@@ -14,16 +14,16 @@
   M3: k0 -0.1167 [-0.1514, -0.0723], k1 -0.0207 [-0.0564, +0.0064], k2 -0.0004 [-0.0152, +0.0123], c0 -0.0009 [-0.0018, -0.0001]
       in-sample RMSE 0.0282 m/s, MAE 0.0126, R2 0.793, n 50510
 
-== original tire (job 263 L0): 40 tracks, 19100 samples, patch samples 2523
+== original tire (job 263 L0): 40 tracks, 19100 samples, patch samples 0
   M1: k -0.3527 [-0.3629, -0.3440], c0 -0.0003 [-0.0015, +0.0006]
       in-sample RMSE 0.0188 m/s, MAE 0.0072, R2 0.892, n 19100
-  M2: k_floor -0.3339 [-0.3400, -0.3268], k_patch -0.4526 [-0.5250, -0.4143], c0 -0.0005 [-0.0012, +0.0003]
-      in-sample RMSE 0.0170 m/s, MAE 0.0068, R2 0.911, n 15515
+  M2: k_floor -0.3527 [-0.3629, -0.3440], k_patch +0.0000 [+0.0000, +0.0000], c0 -0.0003 [-0.0015, +0.0006]
+      in-sample RMSE 0.0188 m/s, MAE 0.0072, R2 0.892, n 19100
   M3: k0 -0.5928 [-0.6899, -0.4970], k1 +0.2367 [+0.0734, +0.3987], k2 +0.1313 [+0.1172, +0.1483], c0 -0.0001 [-0.0009, +0.0007]
       in-sample RMSE 0.0173 m/s, MAE 0.0064, R2 0.909, n 19100
 
 == hold-out: models fitted on the nominal-speed set, scored on the v_max 0.9 set (no refit)
    (all three scored on the same samples: those clearly on or off a patch)
-  M1: RMSE 0.0218 m/s, MAE 0.0096, R2 0.830, n 38999
-  M2: RMSE 0.0239 m/s, MAE 0.0101, R2 0.794, n 38999
-  M3: RMSE 0.0245 m/s, MAE 0.0104, R2 0.785, n 38999
+  M1: RMSE 0.0209 m/s, MAE 0.0092, R2 0.844, n 38999
+  M2: RMSE 0.0209 m/s, MAE 0.0092, R2 0.844, n 38999
+  M3: RMSE 0.0230 m/s, MAE 0.0099, R2 0.811, n 38999

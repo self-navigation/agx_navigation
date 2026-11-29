@@ -1,6 +1,6 @@
 """Three side-slip models fitted to emulator tracks (review round 1, reviewer 1 point 6, item 7).
 M1 v_lat = k v w + c0 (the paper's model); M2 k by surface (floor / mu 0.5 patch); M3 (k0 + k1|v| + k2|w|) v w + c0.
-Fit: calibrated tyre at nominal speed (job 264 L100 s0). Hold-out: calibrated tyre at v_max 0.9 (job 268 TR, truth).
+Fit: calibrated tyre at nominal speed on mu 0.5 patches (job 265 TR, truth). Hold-out: calibrated tyre at v_max 0.9 (job 268 TR, truth).
 Context: original tyre (job 263 L0 s0). CIs: bootstrap over tracks. Writes stats.txt and sideslip_models.{png,pdf}.
 .venv/bin/python figures/2026-11-26/sideslip_models/fit.py"""
 import glob, json, os, sys
@@ -14,7 +14,8 @@ RD = os.path.join(R, "run_data")
 EDGE = 0.4  # m: samples within this distance of a patch edge are dropped from the surface split
 
 SETS = {
-    "fit: calibrated, nominal (job 264 L100)": [f"{RD}/2026-10-12_job264_wheelslip-sweep2/L100"],
+    "fit: calibrated, nominal (job 265 TR)": [f"{RD}/2026-10-12_job265_tyre-grid/test/TR",
+                                              f"{RD}/2026-10-12_job265_tyre-grid/dev/TR"],
     "hold-out: calibrated, v_max 0.9 (job 268 TR)": [f"{RD}/2026-10-13_job268_door-deviation/test/TR",
                                                     f"{RD}/2026-10-13_job268_door-deviation/dev/TR"],
     "original tire (job 263 L0)": [f"{RD}/2026-10-12_job263_wheelslip-sweep/L0"],
@@ -71,8 +72,16 @@ def samples(cell):
         w = np.diff(th) / dt
         xm, ym = 0.5 * (x[1:] + x[:-1]), 0.5 * (y[1:] + y[:-1])
         poses = np.load(local(r["plan_path"]))["poses"]
-        patches = along_path_terrain_sampler(poses[:, :3])(np.random.default_rng(seed))
-        lab = on_patch(patches, xm, ym)
+        rec = r.get("patches") or []
+        if rec:  # geometry is regenerated from the seed; it must reproduce the recorded centres
+            patches = along_path_terrain_sampler(poses[:, :3])(np.random.default_rng(seed))
+            got = np.array([(p["x"], p["y"]) for p in patches])
+            want = np.array([(p["x"], p["y"]) for p in rec])
+            if len(got) != len(want) or max(np.hypot(*(got - q).T).min() for q in want) > 0.02:
+                raise SystemExit(f"patch layout mismatch: {f}")
+            lab = on_patch(patches, xm, ym)
+        else:  # run without patches: every sample is on the floor
+            lab = np.zeros(len(xm))
         m = ok & (np.abs(v) > 0.1) & np.isfinite(vl) & (np.abs(w) < 3)
         out.append(dict(v=v[m], w=w[m], vl=vl[m], p=lab[m]))
     return out

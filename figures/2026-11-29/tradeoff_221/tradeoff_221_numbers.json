@@ -1,0 +1,235 @@
+{
+ "data": "run_data/2026-10-06_job221_controllers (job 221, same-path, ground-truth rows)",
+ "scored_rule": "outcome in {arrived, failed, timeout} and final_err finite; wall-contact run = wall_episodes > 0 among scored runs",
+ "bootstrap": "cluster bootstrap over plans, 10000 resamples, percentile, seed scheme of tools/effect_sizes.py (SEED=20261128, label-tagged)",
+ "stats": {
+  "LT": {
+   "label": "TVLQR",
+   "n_runs": 80,
+   "n_plans": 40,
+   "med_final_err": [
+    0.1274,
+    0.0932,
+    0.16
+   ],
+   "miss_rate": [
+    0.1625,
+    0.0875,
+    0.25
+   ],
+   "wall_rate": [
+    0.8375,
+    0.7375,
+    0.925
+   ],
+   "med_travel_time": [
+    24.689999999999998,
+    21.884999999999998,
+    27.335
+   ],
+   "med_peak_cross": [
+    0.39495,
+    0.30910000000000004,
+    0.53495
+   ],
+   "miss_n": 13,
+   "wall_n": 67,
+   "n_travel_runs": 80,
+   "n_peak_runs": 80
+  },
+  "MT": {
+   "label": "MPPI",
+   "n_runs": 80,
+   "n_plans": 40,
+   "med_final_err": [
+    0.32775,
+    0.2016,
+    3.1187
+   ],
+   "miss_rate": [
+    0.475,
+    0.35,
+    0.5875
+   ],
+   "wall_rate": [
+    0.2125,
+    0.125,
+    0.3125
+   ],
+   "med_travel_time": [
+    66.49,
+    58.16,
+    77.75999999999999
+   ],
+   "med_peak_cross": [
+    0.46795,
+    0.42195,
+    0.49939999999999996
+   ],
+   "miss_n": 38,
+   "wall_n": 17,
+   "n_travel_runs": 80,
+   "n_peak_runs": 80
+  },
+  "RT": {
+   "label": "RPP",
+   "n_runs": 79,
+   "n_plans": 40,
+   "med_final_err": [
+    0.3222,
+    0.28359999999999996,
+    0.3821
+   ],
+   "miss_rate": [
+    0.26582278481012656,
+    0.175,
+    0.3670886075949367
+   ],
+   "wall_rate": [
+    0.6835443037974683,
+    0.55,
+    0.8125
+   ],
+   "med_travel_time": [
+    67.1,
+    60.16,
+    76.08
+   ],
+   "med_peak_cross": [
+    0.3735,
+    0.3666,
+    0.3769
+   ],
+   "miss_n": 21,
+   "wall_n": 54,
+   "n_travel_runs": 79,
+   "n_peak_runs": 79
+  },
+  "VT": {
+   "label": "Vector Pursuit",
+   "n_runs": 79,
+   "n_plans": 40,
+   "med_final_err": [
+    0.2727,
+    0.22115,
+    0.3198
+   ],
+   "miss_rate": [
+    0.24050632911392406,
+    0.1375,
+    0.35443037974683544
+   ],
+   "wall_rate": [
+    0.7974683544303798,
+    0.6666666666666666,
+    0.9113924050632911
+   ],
+   "med_travel_time": [
+    74.66,
+    66.38,
+    82.58
+   ],
+   "med_peak_cross": [
+    0.4217,
+    0.4189,
+    0.42455
+   ],
+   "miss_n": 19,
+   "wall_n": 63,
+   "n_travel_runs": 79,
+   "n_peak_runs": 79
+  }
+ },
+ "pareto": {
+  "contact_vs_final_err": [
+   "TVLQR",
+   "MPPI",
+   "RPP",
+   "Vector Pursuit"
+  ],
+  "contact_vs_travel_time": [
+   "TVLQR",
+   "MPPI"
+  ]
+ },
+ "dominance": [
+  {
+   "a": "TVLQR",
+   "b": "MPPI",
+   "n_shared": 40,
+   "a_both": 0,
+   "b_both": 5,
+   "conflict_a_fe": 27,
+   "conflict_b_fe": 1,
+   "contact_tie_a_fe": 7,
+   "contact_tie_b_fe": 0,
+   "contact_tie_fe_tie": 0,
+   "fe_tie": 0
+  },
+  {
+   "a": "TVLQR",
+   "b": "RPP",
+   "n_shared": 40,
+   "a_both": 1,
+   "b_both": 0,
+   "conflict_a_fe": 11,
+   "conflict_b_fe": 1,
+   "contact_tie_a_fe": 24,
+   "contact_tie_b_fe": 3,
+   "contact_tie_fe_tie": 0,
+   "fe_tie": 0
+  },
+  {
+   "a": "TVLQR",
+   "b": "Vector Pursuit",
+   "n_shared": 40,
+   "a_both": 2,
+   "b_both": 0,
+   "conflict_a_fe": 5,
+   "conflict_b_fe": 1,
+   "contact_tie_a_fe": 24,
+   "contact_tie_b_fe": 8,
+   "contact_tie_fe_tie": 0,
+   "fe_tie": 0
+  },
+  {
+   "a": "MPPI",
+   "b": "RPP",
+   "n_shared": 40,
+   "a_both": 9,
+   "b_both": 0,
+   "conflict_a_fe": 1,
+   "conflict_b_fe": 17,
+   "contact_tie_a_fe": 6,
+   "contact_tie_b_fe": 7,
+   "contact_tie_fe_tie": 0,
+   "fe_tie": 0
+  },
+  {
+   "a": "MPPI",
+   "b": "Vector Pursuit",
+   "n_shared": 40,
+   "a_both": 8,
+   "b_both": 0,
+   "conflict_a_fe": 1,
+   "conflict_b_fe": 20,
+   "contact_tie_a_fe": 5,
+   "contact_tie_b_fe": 6,
+   "contact_tie_fe_tie": 0,
+   "fe_tie": 0
+  },
+  {
+   "a": "RPP",
+   "b": "Vector Pursuit",
+   "n_shared": 40,
+   "a_both": 2,
+   "b_both": 0,
+   "conflict_a_fe": 0,
+   "conflict_b_fe": 4,
+   "contact_tie_a_fe": 13,
+   "contact_tie_b_fe": 21,
+   "contact_tie_fe_tie": 0,
+   "fe_tie": 0
+  }
+ ]
+}
