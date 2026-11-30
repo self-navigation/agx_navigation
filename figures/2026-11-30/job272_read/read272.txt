@@ -1,0 +1,28 @@
+PRIMARY: C minus F, door deviation from the replayed plan (m, + = inward), Wilcoxon over plans, Holm over 2
+  truth F -> C: plans 59 | -0.0218 -> -0.0055 | paired median +0.0170 mean +0.0142 | inward on 43/59 | p 6.53e-05 Holm 0.000131
+  amcl  F -> C: plans 59 | -0.0113 -> +0.0086 | paired median +0.0159 mean +0.0162 | inward on 47/59 | p 0.000126 Holm 0.000131
+
+SECONDARY: K minus T (template alone, plain TVLQR, truth)
+  truth T -> K: plans 59 | -0.0419 -> -0.0109 | paired median +0.0332 mean +0.0407 | inward on 49/59 | p 2.24e-07
+
+SECONDARY: door position against the k = 0 plan's door line (m, + = inward), per-plan mean, median over plans
+  TR: plans 60 median -0.0449
+  KT: plans 60 median -0.0340
+  FT: plans 60 median -0.0222
+  CT: plans 60 median -0.0322
+  FQ: plans 60 median -0.0130
+  CQ: plans 60 median -0.0129
+  FT -> CT: paired median -0.0048 inward on 23/60 p 0.0123
+  FQ -> CQ: paired median -0.0033 inward on 27/60 p 0.397
+  TR -> KT: paired median +0.0187 inward on 47/60 p 2.8e-05
+
+SECONDARY: per cell: runs, contact runs, arrived, miss > 0.5 m, median peak cross-track, median int ||u_bar|| dt
+  TR: n 249 contact 27 arrived 248 miss 1 peakXT 0.125 effort 9.31
+  KT: n 249 contact 8 arrived 249 miss 0 peakXT 0.077 effort 7.82
+  FT: n 249 contact 6 arrived 248 miss 1 peakXT 0.094 effort 10.62
+  CT: n 249 contact 8 arrived 249 miss 0 peakXT 0.075 effort 7.87
+  FQ: n 249 contact 20 arrived 248 miss 0 peakXT 0.114 effort 13.18
+  CQ: n 249 contact 14 arrived 249 miss 0 peakXT 0.102 effort 10.88
+  effort FT -> CT: paired median -2.551 lower on 80/83 p 3.65e-14
+  effort FQ -> CQ: paired median -2.314 lower on 77/83 p 1.98e-13
+  effort TR -> KT: paired median -1.071 lower on 72/83 p 4.33e-11

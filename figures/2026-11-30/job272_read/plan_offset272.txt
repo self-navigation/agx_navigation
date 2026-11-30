@@ -1,0 +1,1 @@
+k-aware plan door line minus k = 0 plan's: plans 60 median -0.0162 mean -0.0172 inward on 7/60 | quartiles -0.0300 -0.0065
