@@ -1634,6 +1634,9 @@ def resolve_plans(args):
         with open(args.plans) as fh:
             paths = [ln.strip() for ln in fh if ln.strip()]
     paths = [p.replace("__HOME__", os.path.expanduser("~")) for p in paths]
+    if args.plan_dir:  # same plan ids, another template set (e.g. solved with sideslip_k)
+        d = os.path.expanduser(args.plan_dir)
+        paths = [os.path.join(d, os.path.basename(p)) for p in paths]
     if not paths:
         raise SystemExit("compare_run: no plans given")
     return paths
@@ -1659,6 +1662,9 @@ def main() -> int:
     ap.add_argument("--plan", help="single plan .npz")
     ap.add_argument("--plans", help="file of plan .npz paths, one per line "
                                     "(__HOME__ is substituted)")
+    ap.add_argument("--plan-dir", default="",
+                    help="take each plan's file name from this directory instead "
+                         "(~ is expanded): a cell-level template swap")
     ap.add_argument("--arm", required=True, choices=ARMS)
     ap.add_argument("--seed", type=int, default=0,
                     help="terrain seed; MUST match the campaign (soak used 0)")

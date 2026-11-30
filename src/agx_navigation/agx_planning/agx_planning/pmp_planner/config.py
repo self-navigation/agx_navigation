@@ -62,6 +62,11 @@ class PlannerConfig:
     wheel_radius: float = 0.08
     track: float = 0.416503
     slip_chi: float = 1.373
+    # sideslip_k [s]: lateral skid v_perp = k v omega along h_perp(theta) =
+    #    (-sin, cos), the plant's side-slip law (tvlqr.py sideslip_k). 0 (default)
+    #    is the original model; a nonzero k gives a scenario template whose
+    #    poses already include the predicted slide.
+    sideslip_k: float = 0.0
 
     # --- Body-space behaviour bounds ---
     # v_max, omega_max: soft bounds on the DERIVED body velocities,

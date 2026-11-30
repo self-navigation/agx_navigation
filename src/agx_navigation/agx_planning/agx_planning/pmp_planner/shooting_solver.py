@@ -102,7 +102,9 @@ class PMPShootingSolver:
         v     = c_v * (w_l + w_r),    c_v = wheel_radius / 2
         omega = c_w * (w_r - w_l),    c_w = wheel_radius / track_effective
     with track_effective = track * slip_chi absorbing the lateral-skid
-    yaw deficit that used to live in chassis_gain_omega.
+    yaw deficit that used to live in chassis_gain_omega. A nonzero
+    cfg.sideslip_k adds the lateral slide k v omega h_perp(theta) to the
+    position dynamics (the re-join solver does not model it).
 
     This is a linear reparametrization of the previous unicycle model:
     with (v, omega) = A (w_l, w_r) the costates transform covariantly,
@@ -240,6 +242,14 @@ class PMPShootingSolver:
         dth = w
         dwl = al
         dwr = ar
+        # Lateral skid (cfg.sideslip_k): p' += k v omega h_perp(theta). Its
+        # Hamiltonian term is k v omega lam_perp, lam_perp = -lx sin + ly cos.
+        ks = cfg.sideslip_k
+        if ks:
+            s_lat = ks * v * w
+            dpx = dpx - s_lat * sin_t
+            dpy = dpy + s_lat * cos_t
+            lam_perp = -lx * sin_t + ly * cos_t
 
         # Position costates -- only L_pos contributes under the
         # frozen-field approximation.
@@ -321,6 +331,8 @@ class PMPShootingSolver:
             - ly * v * cos_t
             + dlt_fp
         )
+        if ks:
+            dlt = dlt + s_lat * (lx * cos_t + ly * sin_t)
 
         # Body-channel Hamiltonian gradients. H_v gates the position-
         # costate contribution by heading alignment: without this the
@@ -340,6 +352,10 @@ class PMPShootingSolver:
             + lt
             + cfg.w_omega_barrier * np.sign(w) * np.maximum(0.0, np.abs(w) - cfg.omega_max)
         )
+        if ks:
+            # Same gate as the position-costate pull in H_v.
+            H_v = H_v + ks * w * lam_perp * (pos_gate if cfg.costate_mode == "gated" else 1.0)
+            H_om = H_om + ks * v * lam_perp
 
         # Wheel costates: chain-rule recombination of the body gradients
         # plus the per-wheel speed barrier (the hardware net at the
@@ -471,8 +487,9 @@ class PMPShootingSolver:
             wr += ar_cmd * dt
             v_now = cfg.c_v * (wl + wr)
             w_now = cfg.c_w * (wr - wl)
-            px += v_now * cos(th) * dt
-            py += v_now * sin(th) * dt
+            s_lat = cfg.sideslip_k * v_now * w_now
+            px += (v_now * cos(th) - s_lat * sin(th)) * dt
+            py += (v_now * sin(th) + s_lat * cos(th)) * dt
             th += w_now * dt
 
             state[:, k] = (px, py, th, wl, wr)

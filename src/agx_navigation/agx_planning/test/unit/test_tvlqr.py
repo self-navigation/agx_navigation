@@ -288,3 +288,12 @@ def test_sideslip_offset_fades_out_when_turning_in_place():
     full = T.sideslip_heading_offset(0.6, 1.3, cfg)
     assert full == pytest.approx(np.arctan(0.33 * 1.3))
     assert T.sideslip_heading_offset(0.15, 1.3, cfg) == pytest.approx(0.5 * full)
+
+
+def test_sideslip_offset_accounts_for_plan_k():
+    from agx_planning.runtime_corrector.tvlqr import TVLQRConfig, sideslip_heading_offset
+    old = sideslip_heading_offset(0.8, 0.6, TVLQRConfig(sideslip_k=-0.1))
+    assert old == pytest.approx(-np.arctan(-0.1 * 0.6))
+    assert sideslip_heading_offset(0.8, 0.6, TVLQRConfig(sideslip_k=-0.1, sideslip_plan_k=-0.1)) == 0.0
+    assert sideslip_heading_offset(0.8, 0.6, TVLQRConfig(sideslip_k=-0.3, sideslip_plan_k=-0.1)) == \
+        pytest.approx(-np.arctan(-0.2 * 0.6))

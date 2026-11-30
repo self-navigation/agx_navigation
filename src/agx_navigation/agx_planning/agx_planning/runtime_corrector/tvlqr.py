@@ -22,7 +22,8 @@ Optional ``sideslip_k`` models lateral skid as v_lat = k v omega: the heading
 reference is offset by delta = -atan(k omega_ref) (sideslip_heading_offset())
 and B gains the cross term k v_ref. k = 0 gives the model above. delta is
 scaled by min(1, |v_ref| / sideslip_v_gate), because the skid needs translation
-and plans start and end with turns in place.
+and plans start and end with turns in place. For a plan solved with the skid
+(``sideslip_plan_k``) delta is -atan((k - k_plan) omega_ref).
 
 (e_cross, e_heading) is controllable only when v_ref != 0;
 `min_speed_for_steering` handles the stationary case explicitly.
@@ -104,6 +105,9 @@ class TVLQRConfig:
     # delta fades in linearly up to this |v_ref| [m/s] (SIDESLIP): no crab
     # angle while turning in place.
     sideslip_v_gate: float = 0.3
+    # k the PLAN was solved with (planner sideslip_k) [s]. Such a plan's heading
+    # already leads its path by atan(k_plan omega), so delta uses k - k_plan.
+    sideslip_plan_k: float = 0.0
 
     # --- Solver ------------------------------------------------------------
     # Iterations for the steady-state (online / frozen-time) Riccati solve.
@@ -225,7 +229,7 @@ def sideslip_heading_offset(v_ref: float, omega_ref: float, cfg: "TVLQRConfig") 
     if not cfg.sideslip_k:
         return 0.0
     fade = min(1.0, abs(v_ref) / cfg.sideslip_v_gate) if cfg.sideslip_v_gate > 0 else 1.0
-    return float(-np.arctan(cfg.sideslip_k * omega_ref)) * fade
+    return float(-np.arctan((cfg.sideslip_k - cfg.sideslip_plan_k) * omega_ref)) * fade
 
 
 def slip_error(err: np.ndarray, v_ref: float, omega_ref: float,
