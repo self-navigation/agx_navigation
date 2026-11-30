@@ -1,0 +1,12 @@
+PRIMARY: fixed k minus TVLQR, per-plan mean door deviation (m, + = inward), Wilcoxon over plans, two-sided, Holm over 3
+  amcl : plans 40 | TVLQR median -0.0266 | fixed median +0.0024 | paired shift median +0.0282 mean +0.0293 | inward on 32/40 plans | p 2.64e-05 Holm 7.92e-05
+  rtab : plans 40 | TVLQR median -0.0522 | fixed median -0.0329 | paired shift median +0.0239 mean +0.0225 | inward on 32/40 plans | p 0.000891 Holm 0.000891
+  truth: plans 40 | TVLQR median -0.0525 | fixed median -0.0298 | paired shift median +0.0231 mean +0.0215 | inward on 29/40 plans | p 0.000379 Holm 0.000758
+
+SECONDARY (descriptive): contact runs, arrival, miss > 0.5 m
+  QR: n 120 contact 12 arrived 118 miss 2
+  FQ: n 120 contact 8 arrived 118 miss 0
+  RR: n 120 contact 16 arrived 116 miss 3
+  FR: n 120 contact 3 arrived 120 miss 0
+  TR: n 120 contact 9 arrived 119 miss 0
+  FT: n 120 contact 1 arrived 120 miss 0
