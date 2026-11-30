@@ -1,0 +1,3 @@
+truth C-F              plans 59 | k=0 template -0.022 | k-aware -0.005 | shift +0.017 [0.009,0.022] | r_rb 0.60 | p 6.5e-05 Holm 0.00013
+amcl C-F               plans 59 | k=0 template -0.011 | k-aware +0.009 | shift +0.016 [0.011,0.024] | r_rb 0.57 | p 0.00013 Holm 0.00013
+truth K-T (secondary)  plans 59 | k=0 template -0.042 | k-aware -0.011 | shift +0.033 [0.024,0.045] | r_rb 0.78 | p 2.2e-07 Holm nan

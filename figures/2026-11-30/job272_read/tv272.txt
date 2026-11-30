@@ -1,0 +1,10 @@
+TR: plans 83 median TV 26.62 rad/s
+KT: plans 83 median TV 28.11 rad/s
+FT: plans 83 median TV 36.79 rad/s
+CT: plans 83 median TV 28.12 rad/s
+FQ: plans 83 median TV 53.40 rad/s
+CQ: plans 83 median TV 44.22 rad/s
+TV FT -> CT: paired median -7.68 lower on 78/83 p 3.06e-14
+TV FQ -> CQ: paired median -6.19 lower on 76/83 p 2.59e-13
+TV TR -> KT: paired median +0.41 lower on 36/83 p 0.476
+TV FT -> KT: paired median -9.47 lower on 76/83 p 2.86e-14
