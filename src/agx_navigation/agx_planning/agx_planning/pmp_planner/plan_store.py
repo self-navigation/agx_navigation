@@ -607,6 +607,21 @@ class PlanStore:
         previous = self._retained_previous([plan])
         self._active, self._previous = plan, previous
 
+    def install_after_stop(self, plan, previous):
+        """Start a new playback after a checked stop and fresh full solve.
+
+        The caller validates the stopped state and map before installation.
+        Keep the recorded parent ID even though moving playback starts anew.
+        """
+        self._executable(plan)
+        if (self.active is not None or not isinstance(previous, PlanRecord)
+                or plan.parent_id != previous.plan_id or plan.session_id != previous.session_id
+                or plan.start_epoch < previous.start_epoch or plan.composition is not None
+                or np.max(np.abs(plan.raw_states[0, 3:])) > 1e-6):
+            raise ValueError("a stopped restart needs an empty store and a fresh child at rest")
+        previous_records = self._retained_previous([plan])
+        self._active, self._previous = plan, previous_records
+
     def stage(self, plan, *, anchor_index, validation_field_key, deadline):
         self._executable(plan)
         anchor_index = operator.index(anchor_index)

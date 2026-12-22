@@ -103,6 +103,14 @@ class ReplanningCoordinator:
                         reserve.decision_time, reserve.brake, reserve.prefix_validity,
                         assessment.parent_id)
 
+    def invalidate(self):
+        """Discard an obsolete assessment and pending result, keeping the active plan."""
+        self.store.discard_pending()
+        self._assessment = None
+        self._pending_action = None
+        self._pending_assessment = None
+        self._pending_record = None
+
     def assess(self, snapshot, *, now, current_index, measured_state,
                interval_motion_bounds, pose_error_bounds=None,
                quality_trigger=False, candidate_indices=None):
@@ -113,10 +121,7 @@ class ReplanningCoordinator:
         cover the complete active plan; optional candidate_indices are absolute
         raw-boundary indices and restrict the declared braking anchor set.
         """
-        self._assessment = None
-        self._pending_action = None
-        self._pending_assessment = None
-        self._pending_record = None
+        self.invalidate()
         try:
             plan = self.store.active
             if plan is None or not isinstance(snapshot, MapSnapshot):
@@ -159,7 +164,6 @@ class ReplanningCoordinator:
                                        pose_error_bounds=inflation)
             self._assessment = _Assessment(snapshot, checker, plan.plan_id, plan.start_epoch,
                                             current_index, float(now), motion, errors, reserve, plan)
-            self.store.discard_pending()
             if not reserve.feasible:
                 return Decision("FAILED", "no_safe_reserve", "no declared delay and brake path is certified",
                                 validity=whole, plan_id=plan.plan_id)
