@@ -6,11 +6,11 @@ about improvement belong to the later results checkpoint.
 
 ## Run
 
-From the repository root after applying this patch batch:
+From the repository root after committing the planner and benchmark patches, run
 
 ```bash
 .venv/bin/python tools/compare_revisions.py \
-  --out run_data/kt4-kt5-collection
+  --out run_data/repair-collection
 ```
 
 The default before revision is `e395ad967f414b21bf24962397ce4b486f8aec0e`, the
@@ -21,7 +21,7 @@ Both refs are resolved to full commit IDs once at startup. To choose explicitly:
 .venv/bin/python tools/compare_revisions.py \
   --before e395ad967f414b21bf24962397ce4b486f8aec0e \
   --after HEAD --repeat 5 --warmups 1 --threads 1 \
-  --out run_data/kt4-kt5-collection
+  --out run_data/repair-collection
 ```
 
 Use a new output directory for every collection. The script creates detached
@@ -68,6 +68,7 @@ binary from the caller's environment cannot silently serve both revisions.
 | Full field and fresh planner | Common inputs and measurement code | Common inputs and measurement code |
 | Incremental field | Unsupported in the historical baseline | Separate field-only arm |
 | R1 execution smoke | Unsupported in the historical baseline | Recorded separately from paired timings |
+| Automatic repair | Unsupported in the historical baseline | Paired R1 and R2 execution for each repair scenario |
 
 The common probes target known geometry, sentinel, stale-solution, cancellation,
 stagnation and early-exit defects. They are not an overall correctness score.
@@ -98,8 +99,33 @@ compares saved before/after fields and current full/incremental fields.
 The full ROS2 stack is excluded to control inputs, numerical threads and process
 scheduling around the measured kernels. These results support algorithm-level
 testing. They do not measure ROS transport, Gazebo behavior, physical tracking,
-or moving-worker activation. R1 is a model-level smoke test of the implemented
-reference behavior, not a matched historical moving-replanning comparison.
+or moving-worker activation.
+
+## Paired execution on the selected after revision
+
+The existing R1 smoke runs once. A separate experiment runs both policies
+on every YAML file in `config/replanning/repair/` in the selected after
+commit. R1 brakes and replans from rest. R2 can keep the current plan,
+replace a section while moving or fall back to braking and replanning.
+Both policies receive the same scenario. The collector checks the revision,
+policy, scenario, map hashes and profile hash. Older commits without these scenarios
+still support the existing comparisons.
+
+Each scenario has one R1 and one R2 run per repetition. The first policy
+alternates by repetition. Each execution starts a fresh process with no
+warmup. The `--warmups` setting applies only to the kernel measurements.
+These execution records are separate from the before/after kernel rows.
+
+Use `features/repair/metrics.csv` to pair rows by `case_id` and `repetition`.
+`status` describes the final outcome. A successful R2 run can include a
+fallback. Check `repairs`, `keeps` and `fallbacks` separately. For example,
+a run with no initial plan has no search decisions. That outcome still
+counts. `moving_compute_s` measures computation during motion and can
+overlap the simulated journey. Adding it to `execution_s` would double
+count time. Use `features/repair/searches.csv` for one row per search,
+including decisions, timings and departure and landing indices. Each run's
+`events.jsonl` also contains the individual candidate trials. A search
+decision to repair still requires activation before it counts as a repair.
 
 ## Output and failure handling
 
@@ -113,6 +139,7 @@ environments and build caches, while retaining the harness and all raw evidence.
 | `inputs/` | Frozen arrays, expanded profiles, source metadata and scenarios |
 | `environments/` | Package/source/native identity and final clean-tree checks |
 | `tests/`, `features/` | Common expected/actual checks, JUnit XML and revision-specific feature evidence |
+| `features/repair/` | Planned and recorded arms in `index.json`, raw `metrics.csv`, scenarios, maps, events, plans and execution states |
 | `logs/`, `commands.json`, `observations.jsonl` | Exact commands, dates, timeouts, exit codes and complete process logs |
 | `runs/`, `runs.jsonl` | Per-attempt records, verification fields and planner trajectories |
 | `raw_metrics.csv` | Raw timings, statuses and counters; no pooled averages |
@@ -134,6 +161,12 @@ Exit codes:
 - 2: setup, collection or audit failed. Partial data and logs remain available.
 - 130: interrupted; partial data and the planned denominator are retained.
 
+`protocol.json` reports the repair arm counts separately under `repair_execution`.
+The kernel summary covers kernel rows only. A recorded execution with an
+unsuccessful outcome remains in the data. A timeout, incomplete output or
+inconsistent input makes the collection incomplete. Check the affected row
+in `features/repair/index.json` and its log.
+
 `COMPLETE` means all planned measurement attempts are recorded and the collection
 audit passed. It does not mean every plan succeeded or every historical test
 passed. Check outcomes and test logs before using a subset in later analysis.
@@ -147,12 +180,13 @@ For a quick check of the collection process, explicitly label the run as smoke:
   --smoke --repeat 1 --warmups 0 --out run_data/comparison-smoke
 ```
 
-This uses small synthetic inputs. Do not pool it with the full collection.
+This uses small synthetic kernel inputs and runs each repair scenario once
+per policy. Do not pool it with the full collection.
 `--field-config` and `--planner-config` select committed paths relative to the
 after worktree; each flag can be repeated. `--no-incremental` retains just the
 two full-computation arms. `--skip-tests` explicitly omits the common/native/
 Python regression suites; it is recorded and is unsuitable as the sole KT4
-testing evidence. The separate R1 smoke still runs when supported.
+testing evidence. The R1 smoke and paired execution still run when supported.
 
 To reuse downloaded dependency wheels, pass
 `--offline --wheelhouse PREVIOUS_OUT/work/wheels`. Source/native builds remain

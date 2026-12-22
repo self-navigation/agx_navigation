@@ -1,6 +1,7 @@
 """The collector preserves paired attempts, source isolation and child cleanup."""
 
 from collections import Counter, defaultdict
+import csv
 import hashlib
 import importlib.util
 import json
@@ -101,6 +102,100 @@ def test_no_incremental_option_keeps_complete_full_pairs():
     assert len(blocks) == 8
     assert len(rows) == 20
     assert set(Counter(row["pair_id"] for row in rows).values()) == {2}
+
+
+def test_repair_pairs_use_only_the_selected_head_and_preserve_outcomes(tmp_path):
+    checkout = tmp_path / "work/after"
+    assert collector.plan_repairs(tmp_path, checkout, "new", 2) == []
+    config = checkout / "config/replanning/repair/door.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("schema_version: 1\n")
+    rows = collector.plan_repairs(tmp_path, checkout, "new", 2)
+    directory = tmp_path / "features/repair"
+    assert json.loads((directory / "index.json").read_text()) == rows
+    assert [(r["repetition"], r["arm"]) for r in rows] == [(0, "R1"), (0, "R2"), (1, "R2"), (1, "R1")]
+    assert all(not r["recorded"] for r in rows)
+
+    class Runner:
+        def run(self, name, cmd, *, cwd, env, timeout):
+            assert cwd == checkout and cmd[cmd.index("--config") + 1] == config
+            assert cmd[cmd.index("--threads") + 1] == env["OMP_NUM_THREADS"] == "1"
+            out = cmd[cmd.index("--out") + 1]
+            arm = cmd[cmd.index("--arm") + 1]
+            assert arm == out.name
+            out.mkdir(parents=True)
+            for file in ("COMPLETE", "inputs.npz", "execution.npz"):
+                (out / file).touch()
+            manifest = {"environment": {"git_head": "new"}, "options": {"arm": arm}, "scenario": {},
+                        "profile_sha256": "profile", "base_map_sha256": "base", "true_map_sha256": "true"}
+            collector.write_json(out / "manifest.json", manifest)
+            failed = name.endswith("-001")
+            status = ("goal_miss" if arm == "R1" else "unreachable") if failed else "success"
+            result = {"status": status, "arm": arm + "_test", "execution_s": 5,
+                      "stopped_compute_s": 1, "brake_s": .4, "plan_count": 2}
+            events = []
+            if arm == "R2":
+                result.update(repairs=0, keeps=0, fallbacks=0, moving_compute_s=0)
+                if failed:
+                    result.update(plan_count=0, execution_s=0, brake_s=0, stopped_compute_s=0)
+                else:
+                    result.update(fallbacks=1, moving_compute_s=.3)
+                    events.append({"kind": "repair_search", "decision": "STOP_REPLAN",
+                                   "select_s": .02, "trials": [{"status": "late"}]})
+            for index in range(result["plan_count"]):
+                plan_id = f"plan_{index:03d}"
+                events.append({"kind": "plan_activated", "plan_id": plan_id})
+                (out / f"{plan_id}.npz").write_bytes(b"plan data")
+                collector.write_json(out / f"{plan_id}.json",
+                                     {"plan_id": plan_id,
+                                      "arrays_sha256": hashlib.sha256(b"plan data").hexdigest()})
+            events.append({"kind": "finished", "status": status})
+            collector.write_json(out / "result.json", result)
+            (out / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+            return {"returncode": int(failed), "timed_out": False, "log": name, "wall_s": .5}
+
+    collector.run_repairs(tmp_path, checkout, Path(sys.executable), rows, Runner(),
+                          SimpleNamespace(threads=1, timeout=10))
+    assert all(r["recorded"] for r in rows)
+    assert rows[1]["search_decisions"] == "STOP_REPLAN" and rows[1]["status"] == "success"
+    assert rows[2]["search_decisions"] == "" and rows[2]["status"] == "unreachable"
+    assert rows[3]["status"] == "goal_miss" and rows[3]["returncode"] == 1
+    collector.archive_collection(tmp_path)
+    with zipfile.ZipFile(tmp_path / "raw-data.zip") as archive:
+        assert archive.read("features/repair/configs/door.yaml") == config.read_bytes()
+        metrics = list(csv.DictReader(archive.read("features/repair/metrics.csv").decode().splitlines()))
+        assert len(metrics) == 4
+        assert metrics[0]["fallbacks"] == "" and metrics[1]["fallbacks"] == "1"
+        assert metrics[1]["moving_compute_s"] == "0.3"
+        searches = list(csv.DictReader(archive.read("features/repair/searches.csv").decode().splitlines()))
+        assert len(searches) == 1 and searches[0]["select_s"] == "0.02"
+        assert searches[0]["arm"] == "R2" and searches[0]["decision"] == "STOP_REPLAN"
+        assert "trials" not in searches[0]
+        assert all(r["out"] + "/events.jsonl" in archive.namelist() for r in rows)
+    with pytest.raises(ValueError, match="map, scenario or profile"):
+        collector.read_repair(tmp_path, rows[0], {"door": {"base_map_sha256": "different"}})
+    (tmp_path / rows[0]["out"] / "plan_001.npz").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="checksum"):
+        collector.read_repair(tmp_path, rows[0], {})
+
+
+def test_repair_timeout_and_missing_output_remain_unrecorded(tmp_path):
+    checkout = tmp_path / "work/after"
+    config = checkout / "config/replanning/repair/door.yaml"
+    config.parent.mkdir(parents=True)
+    config.touch()
+    rows = collector.plan_repairs(tmp_path, checkout, "new", 1)
+
+    class Runner:
+        def run(self, name, cmd, **kwargs):
+            timeout = "R1" in cmd
+            return {"returncode": 124 if timeout else 0, "timed_out": timeout, "log": name, "wall_s": 2}
+
+    collector.run_repairs(tmp_path, checkout, Path(sys.executable), rows, Runner(),
+                          SimpleNamespace(threads=1, timeout=2))
+    assert all(not r["recorded"] and "execution_s" not in r for r in rows)
+    assert "124" in rows[0]["error"] and "COMPLETE" in rows[1]["error"]
+    assert json.loads((tmp_path / "features/repair/index.json").read_text()) == rows
 
 
 def test_environment_discards_foreign_python_pip_and_pytest_configuration(monkeypatch, tmp_path):

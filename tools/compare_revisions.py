@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect matched before/after kernel data and correctness evidence without ROS.
+"""Collect matched kernels, execution comparisons and tests without ROS.
 
 Only the Python standard library is needed to start. Separate clean worktrees,
 virtual environments, and freshly built native wheels are created for both
@@ -161,6 +161,100 @@ def save_plan(root, blocks, rows):
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]) if rows else ["block_id"])
         writer.writeheader()
         writer.writerows(rows)
+
+
+def plan_repairs(root, checkout, revision, repeat):
+    """Pair the two execution policies on one revision, outside the kernel matrix."""
+    directory = root / "features/repair"
+    configs = sorted((checkout / "config/replanning/repair").glob("*.yaml"))
+    if not configs:
+        return []  # Historical revisions have no repair experiments.
+    (directory / "configs").mkdir(parents=True)
+    for config in configs:
+        shutil.copyfile(config, directory / "configs" / config.name)
+    rows = []
+    for repetition in range(repeat):
+        for config in configs:
+            pair = f"{config.stem}/rep-{repetition:03d}"
+            for arm in (("R1", "R2") if repetition % 2 == 0 else ("R2", "R1")):
+                rows.append({"case_id": config.stem, "repetition": repetition, "arm": arm,
+                             "revision": revision, "config": str(config.relative_to(checkout)),
+                             "out": f"features/repair/{pair}/{arm}", "recorded": False})
+    write_json(directory / "index.json", rows)
+    return rows
+
+
+def read_repair(root, row, identities):
+    """Distinguish a recorded unsuccessful execution from a lost measurement."""
+    path = root / row["out"]
+    if row["returncode"] not in (0, 1):
+        raise ValueError(f"runner exit {row['returncode']}")
+    for name in ("COMPLETE", "inputs.npz", "execution.npz"):
+        if not (path / name).is_file():
+            raise ValueError(f"missing {name}")
+    manifest = json.loads((path / "manifest.json").read_text())
+    result = json.loads((path / "result.json").read_text())
+    if (manifest["environment"]["git_head"] != row["revision"]
+            or manifest["options"]["arm"] != row["arm"]
+            or result["arm"].split("_")[0] != row["arm"]):
+        raise ValueError("execution revision or arm differs from the plan")
+    if (result["status"] == "success") != (row["returncode"] == 0):
+        raise ValueError("execution status and exit code disagree")
+    identity = {key: manifest[key] for key in
+                ("profile_sha256", "base_map_sha256", "true_map_sha256")}
+    scenario = json.dumps(manifest["scenario"], sort_keys=True, allow_nan=False)
+    identity["scenario_sha256"] = hashlib.sha256(scenario.encode()).hexdigest()
+    metrics = ["status", "execution_s", "brake_s", "stopped_compute_s", "plan_count"]
+    if row["arm"] == "R2":
+        metrics.extend(["repairs", "keeps", "fallbacks", "moving_compute_s"])
+    with (path / "events.jsonl").open() as stream:
+        events = [json.loads(line) for line in stream]
+    if not events or events[-1]["kind"] != "finished" or events[-1]["status"] != result["status"]:
+        raise ValueError("missing or inconsistent final event")
+    activations = [e["plan_id"] for e in events if e["kind"] == "plan_activated"]
+    if len(activations) != result["plan_count"]:
+        raise ValueError("recorded plan count differs from activations")
+    for index, plan_id in enumerate(activations):
+        plan = path / f"plan_{index:03d}"
+        metadata = json.loads(plan.with_suffix(".json").read_text())
+        digest = hashlib.sha256(plan.with_suffix(".npz").read_bytes()).hexdigest()
+        if metadata["plan_id"] != plan_id or metadata["arrays_sha256"] != digest:
+            raise ValueError("activated plan or array checksum differs from stored plan")
+    searches = [event for event in events if event["kind"] == "repair_search"]
+    decisions = [event["decision"] for event in searches]
+    if identities.setdefault(row["case_id"], identity) != identity:
+        raise ValueError("map, scenario or profile changed between executions of this case")
+    return {**identity, **{key: result[key] for key in metrics},
+            "search_decisions": "|".join(decisions), "recorded": True}, searches
+
+
+def run_repairs(root, checkout, executable, rows, commands, args):
+    directory = root / "features/repair"
+    env = clean_environment(root, args.threads, executable)
+    identities, searches = {}, []
+    for row in rows:
+        name = f"after-{row['arm']}-{row['case_id']}-{row['repetition']:03d}"
+        record = commands.run(name, [executable, checkout / "tools/replan_bench.py",
+                              "--config", checkout / row["config"], "--arm", row["arm"],
+                              "--out", root / row["out"], "--threads", str(args.threads)],
+                              cwd=checkout, env=env, timeout=args.timeout)
+        row.update({k: record[k] for k in ("returncode", "timed_out", "log", "wall_s")})
+        try:
+            outcome, events = read_repair(root, row, identities)
+            row.update(outcome)
+            for number, event in enumerate(events):
+                searches.append({key: row[key] for key in ("case_id", "repetition", "arm", "out")}
+                                | {"search_index": number}
+                                | {k: v for k, v in event.items() if k != "trials"})
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            row["error"] = str(error)
+        write_json(directory / "index.json", rows)
+    for filename, records in (("metrics.csv", rows), ("searches.csv", searches)):
+        columns = list(dict.fromkeys(k for row in records for k in row))
+        with (directory / filename).open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=columns or ["case_id", "repetition", "arm", "search_index"])
+            writer.writeheader()
+            writer.writerows(records)
 
 
 def archive_collection(root):
@@ -342,6 +436,9 @@ def collect(args):
         suites = json.loads((root / "inputs/index.json").read_text())
         blocks, rows = build_plan(suites, revisions, args.repeat, args.warmups, not args.no_incremental)
         save_plan(root, blocks, rows)
+        repairs = plan_repairs(root, after, revisions["after"], args.repeat)
+        protocol["repair_execution"] = {"revision": revisions["after"], "expected": len(repairs),
+                                        "supported": bool(repairs)}
         protocol.update(stage="planned", expected_rows=len(rows), expected_blocks=len(blocks))
         write_json(root / "protocol.json", protocol)
         tests = [] if args.skip_tests else run_tests(root, harness, workspaces, commands, args)
@@ -369,6 +466,13 @@ def collect(args):
                 "--threads", str(args.threads)], cwd=checkout,
                 env=clean_environment(root, args.threads, executable), timeout=args.timeout)
             features.append({"revision": label, "feature": "R1_execution", **feature})
+        if repairs:
+            run_repairs(root, after, after_python, repairs, commands, args)
+            recorded = sum(row["recorded"] for row in repairs)
+            protocol["repair_execution"]["recorded"] = recorded
+            features.append({"revision": "after", "feature": "repair_execution",
+                             "index": "features/repair/index.json",
+                             "status": "complete" if recorded == len(repairs) else "incomplete"})
         write_json(root / "features/index.json", features)
         audit = commands.run("audit-collection", [after_python, harness / "audit.py", "--root", root],
                              cwd=root, env=clean_environment(root, args.threads, after_python), timeout=args.timeout)
@@ -377,6 +481,7 @@ def collect(args):
         write_json(root / "environments/final-source-status.json", clean)
         complete = all(block.get("returncode") == 0 and (root / block["out"] / "COMPLETE").exists()
                        for block in blocks) and not any(clean.values()) and audit["returncode"] == 0
+        complete = complete and all(row["recorded"] for row in repairs)
         test_failures = sum(record.get("returncode", 0) != 0 for record in tests + features)
         protocol.update(stage="complete" if complete else "incomplete", failed_test_commands=test_failures,
                         completed_utc=utc(), tests_skipped=args.skip_tests)
@@ -414,7 +519,8 @@ def main():
     parser.add_argument("--after", default="HEAD")
     parser.add_argument("--out", required=True, help="new collection directory")
     parser.add_argument("--python", default=sys.executable, help="Python used to create both isolated environments")
-    parser.add_argument("--repeat", type=int, default=5)
+    parser.add_argument("--repeat", type=int, default=5,
+                        help="measured kernel repetitions and R1/R2 pairs per repair case (default 5)")
     parser.add_argument("--warmups", type=int, default=1, help="untimed sequence passes in each measurement process")
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=900, help="seconds per test or data block")
