@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the ROS-free full-stop execution reference with production FMM and BVP."""
+"""Run the ROS-free R1 full-stop or R2 automatic repair experiment with production FMM and BVP."""
 
 import argparse
 from datetime import datetime, timezone
@@ -23,7 +23,10 @@ def run(args):
     from agx_planning.profiles import load_profile, expand_profile, profile_digest, planner_config
     from agx_planning.pmp_planner.plan_store import save_plan
     from agx_planning.replanning.braking import BrakeConfig
-    from agx_planning.replanning.execution import ExecutionConfig, FullStopRunner, ProductionPlanner
+    from agx_planning.replanning.execution import (
+        ExecutionConfig, FullStopRunner, MovingRepairRunner, ProductionPlanner,
+    )
+    from agx_planning.replanning.repair import RepairConfig
     from agx_planning.replanning.reveal import HiddenObject, ObjectRevealer
     from agx_planning.replanning.validity import Footprint
     from replanning_baseline.inputs import provenance, write_json, array_digest
@@ -55,8 +58,12 @@ def run(args):
     numerical = (environment["git_head"] + ":" + ";".join(environment["submodules"])
                  + ":" + environment["skfmm_binary_sha256"])
     planner = ProductionPlanner(profile, numerical, session_id=snapshot.session)
-    runner = FullStopRunner(revealer, planner, c_v=cfg.c_v, c_w=cfg.c_w,
-                           config=config, brake=brake, footprint=footprint)
+    if args.arm == "R2":
+        runner = MovingRepairRunner(revealer, planner, config=config, brake=brake,
+                                    footprint=footprint, repair=RepairConfig(**spec.get("repair", {})))
+    else:
+        runner = FullStopRunner(revealer, planner, c_v=cfg.c_v, c_w=cfg.c_w,
+                                config=config, brake=brake, footprint=footprint)
     output = Path(args.out)
     output.mkdir(parents=True, exist_ok=False)
     manifest = {"schema_version": 1, "created_utc": datetime.now(timezone.utc).isoformat(),
@@ -89,6 +96,8 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arm", choices=("R1", "R2"), default="R1",
+                        help="R1 stops on reveal. R2 tries nominal moving repair.")
     parser.add_argument("--config", required=True)
     parser.add_argument("--out", required=True, help="new output directory")
     parser.add_argument("--threads", type=int, default=1)

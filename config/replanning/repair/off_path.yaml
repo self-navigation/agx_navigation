@@ -1,0 +1,40 @@
+schema_version: 1
+profile: ../baseline_profile.yaml
+session: repair-off_path
+map:
+  grid:
+    shape: [84, 160]
+    resolution: 0.05
+    origin: [0.0, 0.0, 0.0]
+    rectangles:
+      - [0, 0, 160, 1, 100]
+      - [0, 83, 160, 84, 100]
+      - [0, 0, 1, 84, 100]
+      - [159, 0, 160, 84, 100]
+start: [0.5, 1.5, 0.0, 0.0, 0.0]
+goal: [7.5, 1.5, 0.0]
+objects:
+  - id: block
+    rectangles: [[76, 1, 84, 10, 100]]
+sensor:
+  max_range: 0.05
+scheduled_reveals:
+  - time: 2.5
+    ids: [block]
+execution:
+  mode: nominal
+  sample_period: 0.1
+  collision_step: 0.02
+brake:
+  deceleration: 17.6
+  delay_s: 0.05
+  max_step_s: 0.02
+  wheel_speed_limit: 20.0
+footprint:
+  half_length: 0.315
+  half_width: 0.2925
+  margin: 0.0
+repair:
+  min_lead_s: 1.0
+  w_fp: 0.2
+  fp_margin: 0.4
